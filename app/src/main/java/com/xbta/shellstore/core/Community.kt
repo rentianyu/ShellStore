@@ -22,10 +22,20 @@ object Community {
     /**
      * 唤起 QQ 的群名片（装了 QQ 直接进群资料页，可点加入）。
      *
-     * 没装 QQ 时 startActivity 会抛 ActivityNotFoundException，由调用方回退到「复制群号」。
+     * 没装 QQ 时 startActivity 会抛 ActivityNotFoundException，由调用方回退到 [QQ_GROUP_URL]。
      */
     val qqGroupUri: String
         get() = "mqqapi://card/show_pslcard?src_type=internal&version=1&uin=$QQ_GROUP&card_type=group&source=qrcode"
+
+    /**
+     * 兜底：QQ 官方加群网页（带群邀请 authKey，没装 QQ 时用浏览器打开也能进）。
+     *
+     * 必须用 https —— targetSdk 28+ 默认禁止明文 http，用 http 会被系统直接拦掉。
+     */
+    const val QQ_GROUP_URL =
+        "https://qm.qq.com/cgi-bin/qm/qr?_wv=1027&k=RBNoqnxUlyyMmGvjFx0SFF8ndvhujuhu" +
+            "&authKey=%2Br2VW6GzAJ33rCbIFEFefqlDLDk8PFDaUCqQq5BotITHo8mQDliRt5VI8a%2BbbFga" +
+            "&noverify=0&group_code=773276432"
 
     /** 一句话简介，关于页的「项目简介」用 */
     const val INTRO =

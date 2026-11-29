@@ -1564,25 +1564,27 @@ private fun RichText(
 // ---------------- 作者与社区 ----------------
 
 /**
- * 打开 QQ 群：装了 QQ 直接唤起群名片（群资料页可点加入）；
- * 没装就把群号复制到剪贴板并提示去 QQ 搜索 —— 不硬跳一个打不开的网页。
+ * 打开 QQ 群，三级回退：
+ * 1. 装了 QQ → 唤起群名片（群资料页可点加入）
+ * 2. 没有 QQ / 唤起失败 → 浏览器打开 QQ 官方加群网页（带邀请 authKey）
+ * 3. 连浏览器都没有 → 群号写剪贴板，提示去 QQ 搜索
  */
 private fun openQqGroup(ctx: Context) {
-    val ok = runCatching {
-        ctx.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(Community.qqGroupUri))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }.isSuccess
-    if (!ok) {
-        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("QQ群号", Community.QQ_GROUP))
-        Toast.makeText(
-            ctx,
-            "没找到 QQ，群号 ${Community.QQ_GROUP} 已复制，去 QQ 搜索加入",
-            Toast.LENGTH_LONG
-        ).show()
-    }
+    val app = Intent(Intent.ACTION_VIEW, Uri.parse(Community.qqGroupUri))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (runCatching { ctx.startActivity(app) }.isSuccess) return
+
+    val web = Intent(Intent.ACTION_VIEW, Uri.parse(Community.QQ_GROUP_URL))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (runCatching { ctx.startActivity(web) }.isSuccess) return
+
+    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText("QQ群号", Community.QQ_GROUP))
+    Toast.makeText(
+        ctx,
+        "没找到 QQ 或浏览器，群号 ${Community.QQ_GROUP} 已复制，去 QQ 搜索加入",
+        Toast.LENGTH_LONG
+    ).show()
 }
 
 /** 用浏览器打开链接；没有浏览器就复制链接 */
