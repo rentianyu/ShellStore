@@ -66,7 +66,7 @@ object DeepLink {
         Spec("legal", "shellstore://legal?kind=privacy", "用户协议 / 隐私政策（kind=user|privacy|summary）", "导航"),
 
         // ---------- 动作 ----------
-        Spec("run", "shellstore://run?id=abc123", "直接执行条目；多余参数当参数值（&k=v）", "动作", danger = true, needsId = true),
+        Spec("run", "shellstore://run/abc123", "直接执行条目（id 写路径尾，短写法 r/abc123 同义）；多余参数当参数值（&k=v）", "动作", danger = true, needsId = true),
         Spec("copy", "shellstore://copy?id=abc123&shell=1", "复制条目（shell=1 复制成命令）", "动作", needsId = true),
         Spec("fav", "shellstore://fav?id=abc123", "收藏 / 取消收藏（toggle）", "动作", needsId = true),
         Spec("unfav", "shellstore://unfav?id=abc123&confirm=1", "取消收藏", "动作", danger = true, needsId = true),
@@ -182,7 +182,9 @@ object DeepLink {
         "src-add" to "source-add", "src-del" to "source-del",
         "src-toggle" to "source-toggle", "src-refresh" to "source-refresh",
         "legal-user" to "legal", "legal-privacy" to "legal",
-        "usage" to "schemehelp"
+        "usage" to "schemehelp",
+        // 极短写法：shellstore://r/<id> 等价于 run/<id>
+        "r" to "run"
     )
 
     /** 参数名别名 → 规范名 */
@@ -221,10 +223,33 @@ object DeepLink {
         val queryPart = if (qi >= 0) rest.substring(qi + 1) else ""
 
         val segs = pathPart.split('/').map { it.trim() }.filter { it.isNotEmpty() }
-        val rawName = segs.joinToString("-")
+
+        // id 也可以直接写在路径末尾：shellstore://run/abc123、shellstore://entry/abc123
+        // 只对协议表里标了 needsId 的动作生效，避免 shellstore://cat/系统 这类被误当成 id。
+        var head = segs
+        var pathId: String? = null
+        if (segs.size >= 2) {
+            val h = normalize(segs.dropLast(1).joinToString("-"))
+            if (ALL.firstOrNull { it.name == h }?.needsId == true) {
+                head = segs.dropLast(1)
+                pathId = segs.last()
+            }
+        }
+
+        val rawName = head.joinToString("-")
         val name = normalize(if (rawName.isEmpty()) "shop" else rawName)
-        return Cmd(name, parseArgs(queryPart))
+        val args = LinkedHashMap(parseArgs(queryPart))
+        if (pathId != null && args["id"].isNullOrBlank()) args["id"] = pathId
+        return Cmd(name, args)
     }
+
+    /**
+     * 生成「执行某个条目」的 scheme：`shellstore://run/<id>`。
+     *
+     * 比 `shellstore://run?id=<id>` 少 3 个字符（`?id=` → `/`），可直接贴给 adb / Tasker / 浏览器；
+     * 条目 id 只含字母数字，不需要编码。再短一档可写成 `shellstore://r/<id>`。
+     */
+    fun runCommand(id: String): String = "$SCHEME://run/" + id.trim()
 
     private fun normalize(n: String): String {
         val base = n.lowercase().replace('_', '-')

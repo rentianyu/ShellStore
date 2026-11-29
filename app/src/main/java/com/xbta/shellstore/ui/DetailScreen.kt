@@ -529,37 +529,47 @@ fun DetailScreen(entryId: String, onBack: () -> Unit, onOpen: (Page) -> Unit = {
                 item { CodeBlock(entry.origin, fontSize = 11) }
             }
 
+            // 执行命令：复制一条能直接跑这个条目的 scheme（原先进「点 id 复制」的位置）
+            item {
+                val runCmd = DeepLink.runCommand(entry.id)
+                Column {
+                    SectionLabel("执行命令 · 点按复制")
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Radius.sm))
+                            .background(Tones.codeBg)
+                            .clickable {
+                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("执行命令", runCmd))
+                                Toast.makeText(ctx, "已复制　$runCmd", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            runCmd,
+                            fontFamily = com.xbta.shellstore.ui.theme.LocalCodeFont.current,
+                            fontSize = 11.sp,
+                            lineHeight = 17.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
             item {
                 val src = Store.sourceOf(entry.sourceId)
                 val meta = src?.name ?: "内置命令集"
                 val ver = Store.sourceVersion.collectAsState().value
-                // 只有这一行：来源 + 条目号，条目号点一下复制。不再有「条目」「验证」等下文
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "来源　$meta" + (if (ver.isNotBlank() && src?.type == com.xbta.shellstore.core.SourceType.BUILTIN) " · v$ver" else ""),
-                        fontSize = TypeScale.caption,
-                        color = MaterialTheme.colorScheme.outline,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        entry.id,
-                        fontSize = TypeScale.caption,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radius.sm))
-                            .clickable {
-                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("条目", entry.id))
-                                Toast.makeText(ctx, "已复制　${entry.id}", Toast.LENGTH_SHORT).show()
-                            }
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                    )
-                }
+                Text(
+                    "来源　$meta" + (if (ver.isNotBlank() && src?.type == com.xbta.shellstore.core.SourceType.BUILTIN) " · v$ver" else ""),
+                    fontSize = TypeScale.caption,
+                    color = MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
             }
         }
 

@@ -111,6 +111,28 @@ fun main() {
     }
     ok("不认识的 scheme 前缀不误判", DeepLink.parse("xshellstore://shop") == null)
 
+    println("== 路径式 id（简短执行命令） ==")
+    eq("runCommand 生成", "shellstore://run/abc123", DeepLink.runCommand("abc123"))
+    DeepLink.parse("shellstore://run/abc123")!!.let {
+        eq("run/<id> 动作", "run", it.name)
+        eq("run/<id> 取到 id", "abc123", it.id())
+        ok("run/<id> 是已知动作", it.known)
+    }
+    eq("r/<id> 短写法同义", "run", DeepLink.parse("shellstore://r/abc123")?.name)
+    eq("r/<id> 取到 id", "abc123", DeepLink.parse("shellstore://r/abc123")?.id())
+    DeepLink.parse("shellstore://entry/abc123")!!.let {
+        eq("entry/<id> 动作", "entry", it.name)
+        eq("entry/<id> 取到 id", "abc123", it.id())
+    }
+    DeepLink.parse("shellstore://run/abc123?pkg=com.jd")!!.let {
+        eq("路径 id + 查询参数", "com.jd", it.entryParams()["pkg"])
+        eq("路径 id 仍在", "abc123", it.id())
+    }
+    eq("查询串里的 id 优先", "zzz", DeepLink.parse("shellstore://run/abc123?id=zzz")?.id())
+    ok("cat 不吃路径尾段", DeepLink.parse("shellstore://cat/系统")?.id() == null)
+    eq("source/add 不受影响", "source-add", DeepLink.parse("shellstore://source/add")?.name)
+    eq("尾斜杠不报错", "run", DeepLink.parse("shellstore://run/")?.name)
+
     println("== build 往返 ==")
     val built = DeepLink.build("source-add", "url" to "https://f.xbta.cc/a b.md", "name" to "我的源")
     val back = DeepLink.parse(built)!!

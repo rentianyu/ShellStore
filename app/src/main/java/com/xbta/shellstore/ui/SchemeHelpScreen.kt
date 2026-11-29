@@ -43,13 +43,14 @@ fun SchemeHelpScreen(onBack: () -> Unit) {
             SecP("所有功能都能从外部用 scheme 调起，形式：")
             LinkRow("shellstore://<动作>?<参数>", "点一下复制")
             LinkRow("shellstore://source/add?url=https%3A%2F%2F…", "两段式：source/add = source-add")
+            LinkRow("shellstore://run/<条目id>", "最短：直接执行某个条目（id 写在路径尾，等价 run?id=")
             SecP(
                 "参数值里的 & = 用 %26 转义；中文、空格建议先编码，" +
                     "否则不同调用方可能截断。动作名不区分大小写，下划线和横线等价。"
             )
 
             SecH("怎么触发")
-            SecP("· adb shell am start -a android.intent.action.VIEW -d \"shellstore://run?id=xxx\"")
+            SecP("· adb shell am start -a android.intent.action.VIEW -d \"shellstore://run/<条目id>\"")
             SecP("· Tasker / 自动化：发送 VIEW Intent，data 填上面的地址")
             SecP("· 浏览器地址栏、备忘录里直接点（部分浏览器会拦自定义 scheme，用 adb 最稳）")
 
@@ -86,7 +87,9 @@ fun SchemeHelpScreen(onBack: () -> Unit) {
             SecP("密码类字段（WebDAV 密码、S3 SecretKey）只能在本页 App 内输入，不走 scheme。")
 
             SecH("例子")
-            LinkRow("shellstore://run?id=<条目id>&pkg=com.jd", "执行条目并覆盖参数 pkg")
+            LinkRow("shellstore://run/<条目id>", "执行条目（不加参数）")
+            LinkRow("shellstore://r/<条目id>", "同上，更短的别名")
+            LinkRow("shellstore://run/<条目id>?pkg=com.jd", "执行条目并覆盖参数 pkg")
             LinkRow("shellstore://entry?id=<条目id>", "打开详情")
             LinkRow("shellstore://set?key=theme&value=dark", "切深色主题")
             LinkRow("shellstore://set?key=fontLevel&value=6", "字号放大到第 6 档")

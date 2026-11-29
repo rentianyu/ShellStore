@@ -114,7 +114,7 @@ object DeepLinkHandler {
     // ---------------- 条目 ----------------
 
     private fun doRun(ctx: Context, cmd: DeepLink.Cmd): String? {
-        val id = cmd.id() ?: return "缺少 id（shellstore://run?id=…）"
+        val id = cmd.id() ?: return "缺少 id（shellstore://run/<条目id>）"
         if (Store.entryById(id) == null) return "条目不存在：$id"
         return EntryRunner.run(ctx, id, "", cmd.entryParams())
     }
