@@ -17,10 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
 import com.xbta.shellstore.core.Entry
 import com.xbta.shellstore.core.EntryType
 import com.xbta.shellstore.core.Extra
@@ -35,6 +37,10 @@ import com.xbta.shellstore.ui.theme.Radius
 import com.xbta.shellstore.ui.theme.Space
 import com.xbta.shellstore.ui.theme.Tones
 import com.xbta.shellstore.ui.theme.TypeScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 新建 / 编辑一条命令。
@@ -119,27 +125,170 @@ fun EntryEditorScreen(
     val isEditedFav = entryId != null && favs.items.firstOrNull { it.entryId == entryId }?.edited == true
     val canRevert = isEditedFav && entryId != null && !Store.isLocal(entryId) && Store.isAlive(entryId)
 
+    // ---------------- 自动保存 / 撤销 / 运行 ----------------
+
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // 落库后的真实 id：新建时从 null 变成实际的本地条目 id
+    var savedId by remember { mutableStateOf(entryId) }
+    var savedAt by remember { mutableStateOf<String?>(null) }
+    // 上次落盘时的表单指纹：等它和当前 stamp 不一致，就是「有改动待保存」
+    var lastSavedStamp by remember { mutableStateOf<String?>(null) }
+    // 撤销栈：每格是「一次改动之前」的快照
+    val undoStack = remember { mutableStateListOf<Entry>() }
+    // 撤销自己触发的那次落盘不压栈，否则撤销会把「撤销前的状态」又变成一步
+    var suppressUndoOnce by remember { mutableStateOf(false) }
+    val maxUndo = 30
+
+    fun nowText(): String =
+        java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+
+    /** 当前表单值的指纹，用来判断这次重组是不是真的改了什么 */
+    fun stampOf(): String = buildString {
+        append(type.name).append('\u0001').append(title).append('\u0001').append(desc)
+        append('\u0001').append(body).append('\u0001').append(risk.name).append('\u0001').append(need.name)
+        append('\u0001').append(tagText).append('\u0001').append(example).append('\u0001').append(doc)
+        append('\u0001').append(adb).append('\u0001').append(pinned)
+        append('\u0001').append(action).append('\u0001').append(component).append('\u0001').append(pkg)
+        append('\u0001').append(data).append('\u0001').append(mime).append('\u0001').append(cats)
+        append('\u0001').append(runPick.joinToString(","))
+        variants.forEach { append('\u0001').append(it.name).append('\u0002').append(it.body) }
+        params.forEach {
+            append('\u0001').append(it.key).append('\u0002').append(it.label)
+                .append('\u0002').append(it.default).append('\u0002').append(it.note)
+        }
+        extras.forEach {
+            append('\u0001').append(it.key).append('\u0002').append(it.type.name)
+                .append('\u0002').append(it.value)
+        }
+    }
+
+    val initialStamp = remember { stampOf() }
+    val stamp = stampOf()
+
+    /** 内容能不能落库：返回问题描述，null = 没问题 */
+    fun problemOf(e: Entry): String? = when {
+        e.title.isBlank() -> "标题不能为空"
+        e.type.hasBody && e.body.isBlank() -> "命令内容不能为空"
+        !e.type.hasBody && e.intent?.isActionable != true -> "Intent 至少要填 Action 或 Component"
+        else -> null
+    }
+
+    /** 把一份快照填回所有输入框（撤销用） */
+    fun applyEntry(e: Entry) {
+        type = e.type
+        title = e.title
+        desc = e.desc
+        body = e.body
+        risk = e.risk
+        need = e.need
+        tagText = e.tags.joinToString(" ")
+        example = e.example
+        doc = e.doc
+        adb = e.adb
+        pinned = e.pinned
+        variants.clear()
+        variants.addAll(e.variants)
+        params.clear()
+        params.addAll(e.params)
+        val spec = e.intent
+        if (spec != null) {
+            action = spec.action
+            component = spec.component
+            pkg = spec.packageName
+            data = spec.data
+            mime = spec.mime
+            cats = spec.categories.joinToString(" ")
+            extras.clear()
+            extras.addAll(spec.extras)
+        } else {
+            action = ""
+            component = ""
+            pkg = ""
+            data = ""
+            mime = ""
+            cats = ""
+            extras.clear()
+        }
+    }
+
+    /** 立即落盘，返回条目 id；内容不完整返回 null（不落盘） */
+    fun persistNow(e: Entry): String? {
+        if (problemOf(e) != null) return null
+        val prev = savedId?.let { Store.entryById(it) }
+        val id = if (savedId != null) {
+            val cur = savedId!!
+            // 未收藏过的源条目：先收藏再写快照，这样改动才留得住（与原来的保存逻辑一致）
+            if (!Store.isFav(cur)) Store.addFav(e, folderId)
+            Store.updateFavEntry(cur, e)
+            cur
+        } else {
+            Store.addLocalEntry(e, folderId)
+        }
+        if (id.isBlank()) return null
+        Store.setEntryRunProfiles(id, runPick)
+        savedId = id
+        savedAt = nowText()
+        lastSavedStamp = stampOf()
+        if (!suppressUndoOnce && prev != null && prev != e) {
+            undoStack.add(prev)
+            while (undoStack.size > maxUndo) undoStack.removeAt(0)
+        }
+        suppressUndoOnce = false
+        return id
+    }
+
+    /** 防抖后的自动保存：内容不完整就安静地等着，不打扰用户 */
+    fun autoSave() {
+        val e = build()
+        if (problemOf(e) != null) return
+        persistNow(e)
+    }
+
+    /** 撤销一步：把上一份快照填回表单，并立刻落盘 */
+    fun undo() {
+        val prev = undoStack.removeLastOrNull() ?: return
+        applyEntry(prev)
+        suppressUndoOnce = true
+        persistNow(build())
+    }
+
+    /** 运行：先落盘（跑的就是当前内容），再按类型执行 */
+    fun runNow() {
+        val e = build()
+        val problem = problemOf(e)
+        if (problem != null) {
+            tip = "$problem，补完再运行"
+            return
+        }
+        val id = persistNow(e)
+        if (id == null) {
+            tip = "保存失败，暂时无法运行"
+            return
+        }
+        scope.launch {
+            val msg = withContext(Dispatchers.IO) { EntryRunner.run(ctx, id, e.body) }
+            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 完成 = 立即保存并返回（自动保存已存过，这里兜住最后 0.9 秒内的输入） */
     fun save() {
         val e = build()
-        when {
-            e.title.isBlank() -> tip = "标题不能为空"
-            e.type.hasBody && e.body.isBlank() -> tip = "命令内容不能为空"
-            !e.type.hasBody && e.intent?.isActionable != true ->
-                tip = "Intent 至少要填 Action 或 Component"
-            else -> {
-                val id = if (isEditing) {
-                    val cur = entryId!!
-                    // 未收藏过的源条目：先收藏再写快照，这样改动才留得住
-                    if (!Store.isFav(cur)) Store.addFav(e, folderId)
-                    Store.updateFavEntry(cur, e)
-                    cur
-                } else {
-                    Store.addLocalEntry(e, folderId)
-                }
-                if (id.isNotBlank()) Store.setEntryRunProfiles(id, runPick)
-                onBack()
-            }
+        val problem = problemOf(e)
+        if (problem != null) {
+            tip = problem
+            return
         }
+        persistNow(e)
+        onBack()
+    }
+
+    // 改动停下 0.9 秒后自动落盘；进页面时的初始值不算改动
+    LaunchedEffect(stamp) {
+        if (stamp == initialStamp) return@LaunchedEffect
+        delay(900)
+        autoSave()
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -147,18 +296,76 @@ fun EntryEditorScreen(
             title = if (isEditing) "编辑" else "新建",
             onBack = onBack,
             actions = {
+                // 撤销：没有可回退的步骤时置灰（本地新建的第一笔改动之前没有快照）
                 Text(
-                    "保存",
+                    "撤销",
+                    fontSize = TypeScale.small,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (undoStack.isEmpty()) MaterialTheme.colorScheme.outline
+                    else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .clickable(enabled = undoStack.isNotEmpty()) { undo() }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+                // 运行：先落盘再执行，跑的一定是当前编辑中的内容
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .clickable { runNow() }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppIcon("▶", size = 13.dp, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        "运行",
+                        fontSize = TypeScale.small,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(
+                    "完成",
                     fontSize = TypeScale.small,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(Radius.sm))
                         .clickable { save() }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
                 )
             }
         )
+
+        // 自动保存状态条：让「改了就存」看得见
+        val readyToSave = problemOf(build()) == null
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Space.page, vertical = 1.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                when {
+                    !readyToSave && savedAt == null -> "填完标题与命令后自动保存"
+                    !readyToSave -> "内容还不完整，先不保存 · 上次 $savedAt"
+                    savedAt == null -> "改动会自动保存，无需手动保存"
+                    lastSavedStamp == stamp -> "已自动保存 · $savedAt"
+                    else -> "有改动待保存…"
+                },
+                fontSize = TypeScale.caption,
+                color = MaterialTheme.colorScheme.outline
+            )
+            Spacer(Modifier.weight(1f))
+            if (undoStack.isNotEmpty()) {
+                Text(
+                    "可撤销 ${undoStack.size} 步",
+                    fontSize = TypeScale.caption,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
+        }
 
         Column(
             Modifier
