@@ -3,6 +3,8 @@ package com.xbta.shellstore.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -45,6 +47,7 @@ import com.xbta.shellstore.data.FontChoice
 import com.xbta.shellstore.data.ListStyle
 import com.xbta.shellstore.data.UI_SCALES
 import com.xbta.shellstore.core.Changelog
+import com.xbta.shellstore.core.Community
 import com.xbta.shellstore.core.LegalText
 import com.xbta.shellstore.data.SeriesSources
 import com.xbta.shellstore.data.Store
@@ -131,6 +134,27 @@ fun MeScreen(onOpen: (Page) -> Unit) {
                         fontSize = TypeScale.small,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(4.dp))
+                    // 一行署名 + 可点的 QQ 群；字号放大时 QQ 群这段会自己换行，不会撑破卡片
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "By ${Community.AUTHOR}",
+                            fontSize = TypeScale.caption,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "点击加入Q群：${Community.QQ_GROUP}",
+                            fontSize = TypeScale.caption,
+                            lineHeight = 15.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .clip(RoundedCornerShape(Radius.sm))
+                                .clickable { openQqGroup(ctx) }
+                                .padding(vertical = 2.dp)
+                        )
+                    }
                 }
             }
 
@@ -1213,8 +1237,6 @@ fun BackupScreen(onBack: () -> Unit, onOpen: (Page) -> Unit = {}) {
 
 @Composable
 fun AboutScreen(onBack: () -> Unit, onOpen: (Page) -> Unit) {
-    val entries by Store.entries.collectAsState()
-    val cats by Store.categories.collectAsState()
     val ctx = LocalContext.current
     // 崩溃日志：只在进入本页时读一次（很小，不联网）
     var crashCount by remember { mutableIntStateOf(com.xbta.shellstore.data.CrashLog.all(ctx).size) }
@@ -1257,14 +1279,59 @@ fun AboutScreen(onBack: () -> Unit, onOpen: (Page) -> Unit) {
             }
 
             Spacer(Modifier.height(16.dp))
+
+            // 项目简介：介绍 + 仓库 / 数据格式 / 开源协议 / 作者与群入口
+            // （原先散在设置项里的「当前内容」「数据格式」「开源协议」合并到这里）
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Radius.md))
+                    .background(MaterialTheme.colorScheme.surface)
+            ) {
+                Column(Modifier.padding(horizontal = Space.md, vertical = Space.md)) {
+                    Text("项目简介", fontSize = TypeScale.body, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(7.dp))
+                    Text(
+                        Community.INTRO,
+                        fontSize = TypeScale.small,
+                        lineHeight = 19.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    Text(
+                        "没有服务端，数据全部保存在本机；命令来自订阅源，格式是 SMD v1" +
+                            "（Markdown 的子集，代码块正文即命令）。开源协议 MIT，可自由使用与修改。",
+                        fontSize = TypeScale.small,
+                        lineHeight = 19.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Divider()
+                SettingRow(
+                    "⌂", "项目仓库", Community.REPO_SHORT,
+                    onClick = { openUrl(ctx, Community.REPO) }
+                )
+                Divider()
+                SettingRow(
+                    "⌘", "数据格式", "SMD v1 · 点开看格式说明",
+                    onClick = { onOpen(Page.SourceHelp) }
+                )
+                Divider()
+                SettingRow("⚖", "开源协议", "MIT")
+                Divider()
+                SettingRow(
+                    "✎", "作者", "${Community.AUTHOR} · 点击加入 Q 群 ${Community.QQ_GROUP}",
+                    onClick = { openQqGroup(ctx) }
+                )
+            }
+
+            Spacer(Modifier.height(Space.md))
             GroupCard {
                 SettingRow("✦", "功能说明", "纯文字说明，讲清每项能力", onClick = { onOpen(Page.Features) })
                 Divider()
                 SettingRow("？", "使用帮助", "离线可用，不联网也能查", onClick = { onOpen(Page.Help) })
                 Divider()
                 SettingRow("⇢", "scheme 用法", "用 shellstore:// 从外部调起所有功能", onClick = { onOpen(Page.SchemeHelp) })
-                Divider()
-                SettingRow("▤", "当前内容", "${cats.size} 个分类 · ${entries.size} 条")
                 Divider()
                 SettingRow(
                     "!",
@@ -1279,10 +1346,6 @@ fun AboutScreen(onBack: () -> Unit, onOpen: (Page) -> Unit) {
                     if (versions.isEmpty()) "读取失败" else "共 ${versions.size} 个版本 · 当前 v${BuildConfig.APP_VERSION}",
                     onClick = { onOpen(Page.Changelog) }
                 )
-                Divider()
-                SettingRow("⌘", "数据格式", "SMD v1")
-                Divider()
-                SettingRow("⚖", "开源协议", "MIT")
                 Divider()
                 SettingRow("§", "用户协议", "v${LegalText.LEGAL_VERSION}", onClick = { onOpen(Page.Legal("user")) })
                 Divider()
@@ -1496,4 +1559,43 @@ private fun RichText(
         lineHeight = lineHeight ?: (size * 1.45f),
         modifier = modifier
     )
+}
+
+// ---------------- 作者与社区 ----------------
+
+/**
+ * 打开 QQ 群：装了 QQ 直接唤起群名片（群资料页可点加入）；
+ * 没装就把群号复制到剪贴板并提示去 QQ 搜索 —— 不硬跳一个打不开的网页。
+ */
+private fun openQqGroup(ctx: Context) {
+    val ok = runCatching {
+        ctx.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(Community.qqGroupUri))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.isSuccess
+    if (!ok) {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("QQ群号", Community.QQ_GROUP))
+        Toast.makeText(
+            ctx,
+            "没找到 QQ，群号 ${Community.QQ_GROUP} 已复制，去 QQ 搜索加入",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
+
+/** 用浏览器打开链接；没有浏览器就复制链接 */
+private fun openUrl(ctx: Context, url: String) {
+    val ok = runCatching {
+        ctx.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.isSuccess
+    if (!ok) {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("链接", url))
+        Toast.makeText(ctx, "已复制链接：$url", Toast.LENGTH_LONG).show()
+    }
 }
