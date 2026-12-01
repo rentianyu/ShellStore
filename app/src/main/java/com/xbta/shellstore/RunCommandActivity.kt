@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
 import com.xbta.shellstore.data.ActionRunner
+import com.xbta.shellstore.data.WidgetResults
 import com.xbta.shellstore.ui.EntryRunner
 
 /**
@@ -27,6 +28,9 @@ class RunCommandActivity : Activity() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_ENTRY_ID = "entry_id"
         const val EXTRA_VALUES = "values"
+
+        /** 来自桌面小部件时带的小部件 id；跑完把结果写回它的界面 */
+        const val EXTRA_WIDGET_ID = "widget_id"
     }
 
     /** 参数值用 k=v 换行拼在 intent extra 里，省一个 JSON 解析依赖 */
@@ -50,6 +54,16 @@ class RunCommandActivity : Activity() {
         }
         val entryId = intent?.getStringExtra(EXTRA_ENTRY_ID).orEmpty()
         val values = parseIntentValues(intent?.getStringExtra(EXTRA_VALUES))
+        val widgetId = intent?.getIntExtra(EXTRA_WIDGET_ID, -1) ?: -1
+
+        /** 从小部件点进来：把这次结果写回去，并刷新那格小部件 */
+        fun reportWidget(msg: String) {
+            if (widgetId < 0) return
+            runCatching {
+                WidgetResults.put(applicationContext, widgetId, msg)
+                ShellWidgetProvider.update(applicationContext, widgetId)
+            }
+        }
 
         Thread {
             if (spec != null) {
@@ -58,18 +72,21 @@ class RunCommandActivity : Activity() {
                 // 交给应用上下文会被降级成通知
                 runCatching {
                     ActionRunner.runAndReport(this, spec) {
+                        reportWidget("已执行")
                         runOnUiThread { runCatching { finish() } }
                     }
                 }.onFailure { e ->
                     val msg = "执行失败：${e.message ?: e.javaClass.simpleName}"
+                    reportWidget(msg)
                     runOnUiThread {
                         runCatching { Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show() }
                         finish()
                     }
                 }
             } else {
-                // 老版快捷方式（1.x 建的），继续按条目类型分流
+                // 老版快捷方式（1.x 建的）与小部件点击，继续按条目类型分流
                 val msg = EntryRunner.run(applicationContext, entryId, cmd!!, values)
+                reportWidget(msg)
                 runOnUiThread {
                     runCatching { Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show() }
                     finish()

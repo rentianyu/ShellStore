@@ -111,7 +111,9 @@ data class AppSettings(
     /** 全局变量：命令里用 {{name}} 引用，执行前替换 */
     val globalVars: Map<String, String> = emptyMap(),
     /** 桌面小部件绑定：widgetId（字符串）→ 条目 id */
-    val widgetEntries: Map<String, String> = emptyMap()
+    val widgetEntries: Map<String, String> = emptyMap(),
+    /** 执行小部件绑定的命令后，把运行结果写回小部件显示（关掉就只显示命令预览） */
+    val widgetShowResult: Boolean = true
 ) {
     /** 实际生效的字号倍率（只放大 sp） */
     val fontScale: Float get() = FONT_SCALES[fontLevel.coerceIn(0, FONT_SCALES.lastIndex)]
@@ -182,6 +184,7 @@ data class AppSettings(
         put("execTimeoutSec", execTimeoutSec)
         put("globalVars", JSONObject().apply { globalVars.forEach { (k, v) -> put(k, v) } })
         put("widgetEntries", JSONObject().apply { widgetEntries.forEach { (k, v) -> put(k, v) } })
+        put("widgetShowResult", widgetShowResult)
     }
 
     companion object {
@@ -264,6 +267,7 @@ data class AppSettings(
                 widgetEntries = o.optJSONObject("widgetEntries")?.let { jo ->
                     jo.keys().asSequence().associateWith { jo.optString(it) }
                 }.orEmpty(),
+                widgetShowResult = o.optBoolean("widgetShowResult", true),
                 perEntryRun = o.optJSONObject("perEntryRun")?.let { jo ->
                     jo.keys().asSequence().associate { k ->
                         val a = jo.optJSONArray(k)

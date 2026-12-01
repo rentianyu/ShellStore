@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 小部件内容：标题 + 命令摘要 + 点击提示。配色跟随 App 的浅色主题 -->
+<!--
+    小部件内容：标题 + 正文（命令预览或上次执行结果）+ 点击提示。
+    高度/宽度不同时，maxLines 与字号由 ShellWidgetProvider.buildViews 按格子尺寸动态设置，
+    所以这里所有 TextView 都用 wrap_content + ellipsize=end，不写死高度。
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center_vertical"
-    android:padding="12dp"
+    android:padding="11dp"
     android:background="@drawable/widget_bg">
 
     <TextView
@@ -27,6 +31,7 @@
         android:layout_marginTop="4dp"
         android:maxLines="2"
         android:ellipsize="end"
+        android:lineSpacingExtra="1dp"
         android:textColor="#6B6B72"
         android:textSize="11sp"
         android:fontFamily="monospace"
@@ -38,6 +43,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:maxLines="1"
+        android:ellipsize="end"
         android:textColor="#2F6FEB"
         android:textSize="11sp"
         android:text="点击执行" />

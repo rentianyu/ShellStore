@@ -333,6 +333,8 @@ object Store {
         val m = _settings.value.widgetEntries.toMutableMap()
         m[widgetId.toString()] = entryId
         updateSettings(_settings.value.copy(widgetEntries = m))
+        // 换绑后旧结果不该再挂在新的命令下面
+        ctx?.let { WidgetResults.clear(it, widgetId) }
     }
 
     /** 全局变量（跨条目共享） */
