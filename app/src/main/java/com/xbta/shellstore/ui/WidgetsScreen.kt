@@ -61,8 +61,8 @@ fun WidgetsScreen(onBack: () -> Unit) {
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                "长按桌面 → 小组件 → 找到 ShellStore，拖一个到桌面并选命令；已经放上去的想换命令就点下面改。" +
-                    "放到桌面后长按它还能拖动边缘拉伸大小，格子里显示的标题、行数与字号会跟着变。",
+                "长按桌面 → 小组件 → 找到「Shell 商店」，有 2×1、2×2、4×2、4×4 四种尺寸可选，拖到桌面后再挑命令。" +
+                    "已经放上去的想换命令就点下面改；桌面支持的话，长按小部件拖边缘还能自己拉大小，内容会跟着变。",
                 fontSize = TypeScale.caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = Space.sm)

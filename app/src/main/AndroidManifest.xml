@@ -47,9 +47,12 @@
             </intent-filter>
         </activity>
 
-        <!-- 桌面小部件：一个格子绑一条命令，点一下执行 -->
+        <!-- 桌面小部件：一个格子绑一条命令，点一下执行。
+             2×2 是历史组件名，已放桌面上的实例属于它，不能改名/删除；
+             其余三个是预置尺寸，和 2×2 共用同一套逻辑与绑定数据。 -->
         <receiver
             android:name=".ShellWidgetProvider"
+            android:label="Shell 商店 2×2"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -57,6 +60,42 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidgetSmall"
+            android:label="Shell 商店 2×1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x1" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidgetWide"
+            android:label="Shell 商店 4×2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x2" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidgetLarge"
+            android:label="Shell 商店 4×4"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x4" />
         </receiver>
 
         <!-- 添加小部件时系统调起，用来选命令 -->

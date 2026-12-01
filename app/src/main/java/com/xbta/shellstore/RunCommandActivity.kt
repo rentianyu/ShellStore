@@ -4,7 +4,6 @@ import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
 import com.xbta.shellstore.data.ActionRunner
-import com.xbta.shellstore.data.WidgetResults
 import com.xbta.shellstore.ui.EntryRunner
 
 /**
@@ -48,20 +47,21 @@ class RunCommandActivity : Activity() {
         super.onCreate(savedInstanceState)
         val spec = ActionRunner.readSpec(intent)
         val cmd = intent?.getStringExtra(EXTRA_CMD)
-        if (spec == null && cmd.isNullOrBlank()) {
+        val entryId = intent?.getStringExtra(EXTRA_ENTRY_ID).orEmpty()
+        // 小部件点击只带 entryId（不带 cmd），所以要按「三样都没有」才算误启动
+        if (spec == null && cmd.isNullOrBlank() && entryId.isBlank()) {
             finish()
             return
         }
-        val entryId = intent?.getStringExtra(EXTRA_ENTRY_ID).orEmpty()
         val values = parseIntentValues(intent?.getStringExtra(EXTRA_VALUES))
         val widgetId = intent?.getIntExtra(EXTRA_WIDGET_ID, -1) ?: -1
 
         /** 从小部件点进来：把这次结果写回去，并刷新那格小部件 */
         fun reportWidget(msg: String) {
-            if (widgetId < 0) return
+            if (widgetId < 0 && entryId.isBlank()) return
             runCatching {
-                WidgetResults.put(applicationContext, widgetId, msg)
-                ShellWidgetProvider.update(applicationContext, widgetId)
+                // 除了这次点的格子，同一条命令绑的其它小部件（含旧版没带 widgetId 的点击）一起更新
+                ShellWidgetProvider.reportResult(applicationContext, widgetId, entryId, msg)
             }
         }
 
@@ -85,7 +85,8 @@ class RunCommandActivity : Activity() {
                 }
             } else {
                 // 老版快捷方式（1.x 建的）与小部件点击，继续按条目类型分流
-                val msg = EntryRunner.run(applicationContext, entryId, cmd!!, values)
+                // cmd 可能为空（小部件点击只带 entryId），只在条目已失效时才当兜底命令用
+                val msg = EntryRunner.run(applicationContext, entryId, cmd.orEmpty(), values)
                 reportWidget(msg)
                 runOnUiThread {
                     runCatching { Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show() }
