@@ -30,8 +30,9 @@ fun RecentScreen(onBack: () -> Unit, onOpen: (Page) -> Unit) {
     val favs by Store.favs.collectAsState()
     var confirmClear by remember { mutableStateOf(false) }
 
-    val list = remember(recent, entries) {
-        val byId = entries.associateBy { it.id }
+    val list = remember(recent, entries, favs) {
+        // allEntries：源条目 + 本地自建/改过的快照，本地条目也在里面
+        val byId = Store.allEntries().associateBy { it.id }
         recent.mapNotNull { byId[it.entryId] }
     }
     val gone = recent.size - list.size

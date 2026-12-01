@@ -35,6 +35,7 @@ import com.xbta.shellstore.ui.theme.TypeScale
 fun VarsScreen(onBack: () -> Unit) {
     val settings by Store.settings.collectAsState()
     val entries by Store.entries.collectAsState()
+    val favs by Store.favs.collectAsState()
     val ctx = LocalContext.current
 
     var editing by remember { mutableStateOf<String?>(null) }  // null=关闭；""=新增；其余=编辑该名称
@@ -43,8 +44,9 @@ fun VarsScreen(onBack: () -> Unit) {
     val vars = settings.globalVars
 
     // 哪些条目引用了未定义的变量（只提示，不拦截执行）
-    val missingReport = remember(vars, entries) {
-        entries.mapNotNull { e ->
+    // 用 allEntries：本地自建条目里引用的变量也要能被扫出来
+    val missingReport = remember(vars, entries, favs) {
+        Store.allEntries().mapNotNull { e ->
             val cmd = e.body.ifBlank { e.adb }
             val miss = GlobalVars.missing(cmd, vars)
             if (miss.isEmpty()) null else e.title to miss

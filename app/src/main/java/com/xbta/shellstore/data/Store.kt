@@ -735,6 +735,23 @@ object Store {
         return _entries.value.firstOrNull { it.id == id } ?: fav?.entry
     }
 
+    /**
+     * 全部「能跑」的条目：源里的 + 收藏里改过的（含本地自建）。
+     *
+     * `entries` 只有订阅源解析出来的条目，本地自建条目存在收藏里，
+     * 所以「按 id 找条目」的地方（桌面小部件、磁贴、快捷方式、最近使用）
+     * 必须走这里或 [entryById]，否则本地条目一律被当成「已失效」。
+     * 同 id 时收藏快照优先（用户改过的内容才是他看到的）。
+     */
+    fun allEntries(): List<Entry> {
+        val out = LinkedHashMap<String, Entry>()
+        _entries.value.forEach { out[it.id] = it }
+        _favs.value.items.forEach { fi ->
+            if (fi.edited || isLocal(fi.entryId)) out[fi.entryId] = fi.entry
+        }
+        return out.values.toList()
+    }
+
     /** 本地自建条目（id 前缀 local-），不存在于任何源里 */
     fun isLocal(entryId: String): Boolean = entryId.startsWith(LOCAL_PREFIX)
 

@@ -44,7 +44,8 @@ class ShellWidgetProvider : AppWidgetProvider() {
             // 小部件可能在 Store 初始化之前被系统刷新，这里兜底一次
             runCatching { Store.init(ctx) }
             val entryId = Store.settings.value.widgetEntries[id.toString()].orEmpty()
-            val entry = if (entryId.isBlank()) null else Store.entries.value.firstOrNull { it.id == entryId }
+            // 用 entryById：本地自建条目只存在收藏里，不在 Store.entries 里
+            val entry = if (entryId.isBlank()) null else Store.entryById(entryId)
 
             if (entry == null) {
                 views.setTextViewText(R.id.widget_title, if (entryId.isBlank()) "未指定命令" else "命令已失效")

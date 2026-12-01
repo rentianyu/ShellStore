@@ -29,10 +29,22 @@ fun WidgetPickerScreen(
     onBack: () -> Unit
 ) {
     val entries by Store.entries.collectAsState()
+    val favs by Store.favs.collectAsState()
     var query by remember { mutableStateOf("") }
 
-    val shown = remember(query, entries) {
-        if (query.isBlank()) entries else Store.search(query = query, types = emptySet(), risks = emptySet())
+    // 能绑到小部件的全部条目：源条目 + 本地自建/改过的收藏快照
+    // （原先只列 Store.entries，本地自建条目搜不到就看不出能绑，绑上也常被误判失效）
+    val all = remember(entries, favs) { Store.allEntries() }
+    val shown = remember(query, all) {
+        val kw = query.trim()
+        if (kw.isEmpty()) {
+            all
+        } else {
+            all.filter {
+                it.title.contains(kw, true) || it.body.contains(kw, true) ||
+                    it.tags.any { t -> t.contains(kw, true) }
+            }.sortedBy { if (it.title.contains(kw, true)) 0 else 1 }
+        }
     }
 
     Column(Modifier.fillMaxSize()) {

@@ -29,7 +29,9 @@ import com.xbta.shellstore.ui.theme.TypeScale
 fun WidgetsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val settings by Store.settings.collectAsState()
+    // entries = 订阅源条目，favs = 收藏快照（本地自建条目只在这里），两个都要订阅
     val entries by Store.entries.collectAsState()
+    val favs by Store.favs.collectAsState()
     var picking by remember { mutableStateOf<Int?>(null) }
 
     val ids = remember(settings.widgetEntries) {
@@ -82,7 +84,10 @@ fun WidgetsScreen(onBack: () -> Unit) {
                     ids.forEachIndexed { i, id ->
                         if (i > 0) Divider()
                         val entryId = Store.widgetEntryOf(id)
-                        val entry = entries.firstOrNull { it.id == entryId }
+                        // entryById 覆盖源条目与本地自建条目（本地条目不在 Store.entries 里）
+                        val entry = remember(entryId, entries, favs) {
+                            if (entryId.isBlank()) null else Store.entryById(entryId)
+                        }
                         Column(
                             Modifier
                                 .fillMaxWidth()

@@ -32,7 +32,8 @@ object EntryRunner {
     ): String {
         // 快捷方式与磁贴都可能是冷启动（进程新建），要先把 Store 里那份条目读回来
         runCatching { Store.init(ctx) }
-        val entry = Store.entries.value.firstOrNull { it.id == entryId }
+        // entryById 覆盖源条目 + 收藏快照 + 本地自建条目；本地条目不在 Store.entries 里
+        val entry = Store.entryById(entryId)
         if (entry == null) return runRaw(ctx, fallbackCmd)
 
         val values = if (valuesOverride.isNotEmpty()) valuesOverride
