@@ -161,6 +161,12 @@ object ShellWidgets {
         val entry = if (entryId.isBlank()) null else Store.entryById(entryId)
 
         // ---- 尺寸自适应：字号跟宽度走；1 行高的格子（2×1）只显示一行 ----
+        // 格子实际大小由 launcher 通过 options 给出，拉伸/换尺寸后都会变
+        val opts = runCatching {
+            AppWidgetManager.getInstance(ctx).getAppWidgetOptions(id)
+        }.getOrNull()
+        val h = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) ?: 110
+        val w = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110) ?: 110
         val tiny = h < 56
 
         val bodySp = when {
