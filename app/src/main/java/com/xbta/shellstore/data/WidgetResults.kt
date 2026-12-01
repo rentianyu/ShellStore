@@ -14,13 +14,19 @@ object WidgetResults {
 
     private const val PREF = "widget_results"
 
+    /** 单条结果最多存这么多字符（约几百行，足够小部件滚动查看；再长就截断并注明） */
+    private const val MAX_LEN = 20000
+
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
     fun put(ctx: Context, widgetId: Int, text: String, at: Long = System.currentTimeMillis()) {
+        val safe = if (text.length > MAX_LEN) {
+            text.take(MAX_LEN) + "\n…（结果过长，只显示前 $MAX_LEN 字符）"
+        } else text
         runCatching {
             prefs(ctx).edit()
-                .putString("wres_$widgetId", text)
+                .putString("wres_$widgetId", safe)
                 .putLong("wres_${widgetId}_at", at)
                 .apply()
         }

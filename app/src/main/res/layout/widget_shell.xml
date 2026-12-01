@@ -1,50 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    小部件内容：标题 + 正文（命令预览或上次执行结果）+ 点击提示。
-    高度/宽度不同时，maxLines 与字号由 ShellWidgetProvider.buildViews 按格子尺寸动态设置，
-    所以这里所有 TextView 都用 wrap_content + ellipsize=end，不写死高度。
+    小部件内容：**只显示命令执行结果**（等宽、可上下滚动看全），没执行过时才显示命令预览。
+    标题、时间这些都去掉了，把格子全部让给结果文本。
+    ScrollView 滚动查看超长输出；点击整块仍然执行。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:gravity="center_vertical"
-    android:padding="11dp"
+    android:padding="10dp"
     android:background="@drawable/widget_bg">
 
-    <TextView
-        android:id="@+id/widget_title"
+    <ScrollView
+        android:id="@+id/widget_scroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:textColor="#1B1B1F"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        android:text="未指定命令" />
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="true"
+        android:overScrollMode="never">
 
-    <TextView
-        android:id="@+id/widget_cmd"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:lineSpacingExtra="1dp"
-        android:textColor="#6B6B72"
-        android:textSize="11sp"
-        android:fontFamily="monospace"
-        android:text="" />
+        <TextView
+            android:id="@+id/widget_cmd"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingExtra="1dp"
+            android:textColor="#1B1B1F"
+            android:textSize="11sp"
+            android:fontFamily="monospace"
+            android:text="" />
+    </ScrollView>
 
     <TextView
         android:id="@+id/widget_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:maxLines="1"
         android:ellipsize="end"
         android:textColor="#2F6FEB"
-        android:textSize="11sp"
+        android:textSize="10sp"
         android:text="点击执行" />
 </LinearLayout>

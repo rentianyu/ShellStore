@@ -86,10 +86,11 @@ class RunCommandActivity : Activity() {
             } else {
                 // 老版快捷方式（1.x 建的）与小部件点击，继续按条目类型分流
                 // cmd 可能为空（小部件点击只带 entryId），只在条目已失效时才当兜底命令用
-                val msg = EntryRunner.run(applicationContext, entryId, cmd.orEmpty(), values)
-                reportWidget(msg)
+                val out = EntryRunner.runOutcome(applicationContext, entryId, cmd.orEmpty(), values)
+                // 小部件回写完整输出（没有输出时退回那一句结论）
+                reportWidget(out.output.ifBlank { out.toast })
                 runOnUiThread {
-                    runCatching { Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show() }
+                    runCatching { Toast.makeText(applicationContext, out.toast, Toast.LENGTH_LONG).show() }
                     finish()
                 }
             }
