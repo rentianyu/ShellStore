@@ -106,6 +106,32 @@ fun WidgetsScreen(onBack: () -> Unit) {
                         ShellWidgetProvider.updateAll(ctx)
                     }
                 }
+                Divider()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Space.md, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "网址卡片抓取内容",
+                            fontSize = TypeScale.small,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "网址卡片点一下不打开浏览器，而是抓回内容显示：HTML 提正文、Markdown 去标记、" +
+                                "JSON 美化、图片直接显示、纯文本原样。关掉就还是打开浏览器",
+                            fontSize = TypeScale.caption,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Toggle(settings.widgetFetchUrl) { on ->
+                        Store.updateSettings(Store.settings.value.copy(widgetFetchUrl = on))
+                    }
+                }
             }
             Spacer(Modifier.height(Space.sm))
 
@@ -161,6 +187,21 @@ fun WidgetsScreen(onBack: () -> Unit) {
                             val res = remember(id, settings.widgetEntries, settings.widgetShowResult) {
                                 WidgetResults.text(ctx, id)
                             }
+                            val hasImg = remember(id, settings.widgetEntries, settings.widgetShowResult) {
+                                WidgetResults.hasImage(ctx, id)
+                            }
+                            if (res == null && hasImg) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    "上次结果是一张图片 · 点开看说明",
+                                    fontSize = TypeScale.caption,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(Radius.sm))
+                                        .clickable { resultView = id }
+                                        .padding(vertical = 2.dp)
+                                )
+                            }
                             if (res != null) {
                                 Spacer(Modifier.height(3.dp))
                                 Text(
@@ -193,7 +234,11 @@ fun WidgetsScreen(onBack: () -> Unit) {
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        full.ifBlank { "没有结果" },
+                        full.ifBlank {
+                            if (WidgetResults.hasImage(ctx, wid))
+                                "（这次抓到的是一张图片，已经直接显示在小部件上；图片不保留文本，所以这里没有可复制的内容）"
+                            else "没有结果"
+                        },
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -202,6 +247,10 @@ fun WidgetsScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
+                    if (full.isBlank()) {
+                        Toast.makeText(ctx, "没有可复制的文本", Toast.LENGTH_SHORT).show()
+                        return@TextButton
+                    }
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("小部件结果", full))
                     Toast.makeText(ctx, "已复制全部结果", Toast.LENGTH_SHORT).show()

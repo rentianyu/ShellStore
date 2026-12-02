@@ -12,6 +12,9 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.xbta.shellstore.core.CommandRenderer
+import com.xbta.shellstore.core.Entry
+import com.xbta.shellstore.core.EntryType
+import com.xbta.shellstore.core.WebFetch
 import com.xbta.shellstore.data.Store
 import com.xbta.shellstore.data.WidgetResults
 import com.xbta.shellstore.ui.EntryRunner
@@ -191,10 +194,17 @@ object ShellWidgets {
         markRunning(app, id)
         Thread {
             try {
-                val out = EntryRunner.runOutcome(
-                    app, entryId, "", emptyMap(), timeoutSec = WIDGET_TIMEOUT_SEC
-                )
-                reportResult(app, id, entryId, out.output.ifBlank { out.toast })
+                // 纯网址卡片：点击不是打开浏览器，而是抓回来按类型渲染（图片/HTML/Markdown/JSON/纯文本）
+                val s = Store.settings.value
+                val url = if (s.widgetShowResult && s.widgetFetchUrl) webUrlOf(Store.entryById(entryId)) else null
+                if (url != null) {
+                    runUrl(app, id, entryId, url)
+                } else {
+                    val out = EntryRunner.runOutcome(
+                        app, entryId, "", emptyMap(), timeoutSec = WIDGET_TIMEOUT_SEC
+                    )
+                    reportResult(app, id, entryId, out.output.ifBlank { out.toast })
+                }
             } catch (e: Throwable) {
                 runCatching {
                     reportResult(app, id, entryId, "执行失败：" + (e.message ?: e.javaClass.simpleName))
@@ -204,6 +214,39 @@ object ShellWidgets {
                 release()
             }
         }.apply { name = "widget-run-$id" }.start()
+    }
+
+    /**
+     * 条目是不是「纯网址」：只有 http/https 单行网址才算，deep link（taobao:// 等）不抓。
+     * shell / script 条目里如果只写了一行网址，也按网址抓取（当命令跑必然失败，抓内容才有意义）。
+     */
+    private fun webUrlOf(entry: Entry?): String? {
+        if (entry == null) return null
+        val t = entry.type
+        if (t != EntryType.URLSCHEME && t != EntryType.SHELL && t != EntryType.SCRIPT) return null
+        val text = runCatching {
+            CommandRenderer.primaryText(entry, entry.params.associate { it.key to it.default }, -1)
+        }.getOrElse { entry.body }
+        return WebFetch.asFetchUrl(text)
+    }
+
+    /** 抓网址：图片写成位图文件，其它类型渲染成文本写回格子 */
+    private fun runUrl(ctx: Context, id: Int, entryId: String, url: String) {
+        val fr = WebFetch.fetch(url)
+        if (fr.ok && fr.kind == WebFetch.Kind.IMAGE && fr.image != null) {
+            if (WidgetResults.putImage(ctx, id, fr.image)) {
+                update(ctx, id)
+            } else {
+                reportResult(ctx, id, entryId, "抓取失败：图片解码不出来")
+            }
+            return
+        }
+        val text = when {
+            fr.ok && fr.text.isNotBlank() -> fr.text
+            fr.ok -> "（内容为空）"
+            else -> "抓取失败：" + fr.error
+        }
+        reportResult(ctx, id, entryId, text)
     }
 
     /**
@@ -236,8 +279,10 @@ object ShellWidgets {
         // 用 entryById：本地自建条目只存在收藏里，不在 Store.entries 里
         val entry = if (entryId.isBlank()) null else Store.entryById(entryId)
 
-        // ---- 结果文本（先取出来：字号要按它的行数自适应）----
+        // ---- 结果：网址卡片抓到图片时显示图片，否则显示文本（先取出来：字号要按行数自适应）----
         val resText = if (settings.widgetShowResult && entry != null) WidgetResults.text(ctx, id) else null
+        val resBmp = if (settings.widgetShowResult && entry != null && resText == null)
+            WidgetResults.bitmapFor(ctx, id) else null
 
         // ---- 尺寸自适应：格子实际大小由 launcher 通过 options 给出，换尺寸/拉伸后都会变 ----
         val opts = runCatching {
@@ -264,6 +309,7 @@ object ShellWidgets {
         }
         val bodySp = if (tiny) widthSp else minOf(widthSp, lenSp)
         views.setTextViewTextSize(R.id.widget_cmd, TypedValue.COMPLEX_UNIT_SP, bodySp)
+        views.setViewVisibility(R.id.widget_img, View.GONE)
         // 2×1 只有一行高，截断；其余靠格子高度自然裁切（widget 里不能用 ScrollView）
         if (tiny) views.setInt(R.id.widget_cmd, "setMaxLines", 1)
 
@@ -277,6 +323,14 @@ object ShellWidgets {
                 views.setTextColor(R.id.widget_cmd, COLOR_PREVIEW)
                 views.setTextViewText(R.id.widget_hint, "点击设置")
                 views.setViewVisibility(R.id.widget_hint, View.VISIBLE)
+            }
+
+            resBmp != null -> {
+                // 网址卡片抓到图片：铺满格子显示原图，文字让位
+                views.setViewVisibility(R.id.widget_cmd, View.GONE)
+                views.setViewVisibility(R.id.widget_img, View.VISIBLE)
+                views.setImageViewBitmap(R.id.widget_img, resBmp)
+                views.setViewVisibility(R.id.widget_hint, View.GONE)
             }
 
             resText != null -> {

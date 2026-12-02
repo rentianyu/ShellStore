@@ -113,7 +113,13 @@ data class AppSettings(
     /** 桌面小部件绑定：widgetId（字符串）→ 条目 id */
     val widgetEntries: Map<String, String> = emptyMap(),
     /** 执行小部件绑定的命令后，把运行结果写回小部件显示（关掉就只显示命令预览） */
-    val widgetShowResult: Boolean = true
+    val widgetShowResult: Boolean = true,
+
+    /**
+     * 网址卡片点击小部件时：true=抓取内容并在格子里渲染（HTML 提正文 / Markdown 去标记 /
+     * JSON 美化 / 图片直接显示）；false=直接打开浏览器。
+     */
+    val widgetFetchUrl: Boolean = true
 ) {
     /** 实际生效的字号倍率（只放大 sp） */
     val fontScale: Float get() = FONT_SCALES[fontLevel.coerceIn(0, FONT_SCALES.lastIndex)]
@@ -185,6 +191,7 @@ data class AppSettings(
         put("globalVars", JSONObject().apply { globalVars.forEach { (k, v) -> put(k, v) } })
         put("widgetEntries", JSONObject().apply { widgetEntries.forEach { (k, v) -> put(k, v) } })
         put("widgetShowResult", widgetShowResult)
+        put("widgetFetchUrl", widgetFetchUrl)
     }
 
     companion object {
@@ -268,6 +275,7 @@ data class AppSettings(
                     jo.keys().asSequence().associateWith { jo.optString(it) }
                 }.orEmpty(),
                 widgetShowResult = o.optBoolean("widgetShowResult", true),
+                widgetFetchUrl = o.optBoolean("widgetFetchUrl", true),
                 perEntryRun = o.optJSONObject("perEntryRun")?.let { jo ->
                     jo.keys().asSequence().associate { k ->
                         val a = jo.optJSONArray(k)
