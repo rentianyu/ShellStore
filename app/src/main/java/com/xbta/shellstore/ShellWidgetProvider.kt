@@ -160,8 +160,10 @@ object ShellWidgets {
         // 用 entryById：本地自建条目只存在收藏里，不在 Store.entries 里
         val entry = if (entryId.isBlank()) null else Store.entryById(entryId)
 
-        // ---- 尺寸自适应：字号跟宽度走；1 行高的格子（2×1）只显示一行 ----
-        // 格子实际大小由 launcher 通过 options 给出，拉伸/换尺寸后都会变
+        // ---- 结果文本（先取出来：字号要按它的行数自适应）----
+        val resText = if (settings.widgetShowResult && entry != null) WidgetResults.text(ctx, id) else null
+
+        // ---- 尺寸自适应：格子实际大小由 launcher 通过 options 给出，换尺寸/拉伸后都会变 ----
         val opts = runCatching {
             AppWidgetManager.getInstance(ctx).getAppWidgetOptions(id)
         }.getOrNull()
@@ -169,19 +171,27 @@ object ShellWidgets {
         val w = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110) ?: 110
         val tiny = h < 56
 
-        val bodySp = when {
+        // 字号：按宽度给基准，再按行数往下压 —— 内容越长字越小，一屏能塞下更多行
+        val widthSp = when {
             tiny -> 12f
             w >= 250 -> 13f
             w >= 170 -> 12f
             else -> 11f
         }
+        val lineCount = if (resText != null) resText.count { it == '\n' } + 1 else 0
+        val lenSp = when {
+            lineCount <= 12 -> 13f
+            lineCount <= 24 -> 11f
+            lineCount <= 40 -> 9.5f
+            lineCount <= 70 -> 8.5f
+            else -> 7.5f
+        }
+        val bodySp = if (tiny) widthSp else minOf(widthSp, lenSp)
         views.setTextViewTextSize(R.id.widget_cmd, TypedValue.COMPLEX_UNIT_SP, bodySp)
-        // 结果模式下不限行数（靠 ScrollView 滚动看全）；2×1 这种一行高的格子只能截断
-        views.setInt(R.id.widget_cmd, "setMaxLines", if (tiny) 1 else Int.MAX_VALUE)
+        // 2×1 只有一行高，截断；其余靠格子高度自然裁切（widget 里不能用 ScrollView）
+        if (tiny) views.setInt(R.id.widget_cmd, "setMaxLines", 1)
 
         // ---- 内容：只显示执行结果；没执行过 / 未绑定才给提示 ----
-        val resText = if (settings.widgetShowResult && entry != null) WidgetResults.text(ctx, id) else null
-
         when {
             entry == null -> {
                 views.setTextViewText(

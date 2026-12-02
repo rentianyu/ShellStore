@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    小部件内容：**只显示命令执行结果**（等宽、可上下滚动看全），没执行过时才显示命令预览。
-    标题、时间这些都去掉了，把格子全部让给结果文本。
-    ScrollView 滚动查看超长输出；点击整块仍然执行。
+    小部件内容：只显示命令执行结果，整格都让给结果文本。
+    注意：RemoteViews 只支持有限的 View 集合（TextView / LinearLayout / FrameLayout / ViewFlipper …），
+    **ScrollView 不在白名单里**，放进 widget 布局会导致桌面显示「载入窗口小部件时出现问题」。
+    所以这里只用 LinearLayout + TextView：文本超出格子高度时由高度裁切，
+    字号在 build() 里按内容行数自动缩小以尽量多显示；要看全文去 App 的「桌面小部件」页。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -12,25 +14,17 @@
     android:padding="10dp"
     android:background="@drawable/widget_bg">
 
-    <ScrollView
-        android:id="@+id/widget_scroll"
+    <TextView
+        android:id="@+id/widget_cmd"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:scrollbars="vertical"
-        android:fadeScrollbars="true"
-        android:overScrollMode="never">
-
-        <TextView
-            android:id="@+id/widget_cmd"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:lineSpacingExtra="1dp"
-            android:textColor="#1B1B1F"
-            android:textSize="11sp"
-            android:fontFamily="monospace"
-            android:text="" />
-    </ScrollView>
+        android:gravity="top|start"
+        android:lineSpacingExtra="1dp"
+        android:textColor="#1B1B1F"
+        android:textSize="11sp"
+        android:fontFamily="monospace"
+        android:text="" />
 
     <TextView
         android:id="@+id/widget_hint"

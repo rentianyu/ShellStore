@@ -1,22 +1,31 @@
 package com.xbta.shellstore.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.xbta.shellstore.ShellWidgetProvider
 import com.xbta.shellstore.data.Store
+import com.xbta.shellstore.data.WidgetResults
 import com.xbta.shellstore.ui.theme.Radius
 import com.xbta.shellstore.ui.theme.Space
 import com.xbta.shellstore.ui.theme.TypeScale
@@ -33,6 +42,8 @@ fun WidgetsScreen(onBack: () -> Unit) {
     val entries by Store.entries.collectAsState()
     val favs by Store.favs.collectAsState()
     var picking by remember { mutableStateOf<Int?>(null) }
+    // 点开看某个小部件的上次完整结果
+    var resultView by remember { mutableStateOf<Int?>(null) }
 
     val ids = remember(settings.widgetEntries) {
         runCatching { ShellWidgetProvider.ids(ctx).toList() }.getOrDefault(emptyList())
@@ -146,10 +157,64 @@ fun WidgetsScreen(onBack: () -> Unit) {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            // 上次结果：小部件里只显示格子高度内能放下的部分，这里可以看全并复制
+                            val res = remember(id, settings.widgetEntries, settings.widgetShowResult) {
+                                WidgetResults.text(ctx, id)
+                            }
+                            if (res != null) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    "上次结果 ${res.count { it == '\n' } + 1} 行 · 点开看全文",
+                                    fontSize = TypeScale.caption,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(Radius.sm))
+                                        .clickable { resultView = id }
+                                        .padding(vertical = 2.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    // 完整结果：小部件里放不下，这里可滚动查看并复制
+    resultView?.let { wid ->
+        val full = WidgetResults.text(ctx, wid).orEmpty()
+        AlertDialog(
+            onDismissRequest = { resultView = null },
+            title = { Text("小部件 #$wid 上次结果", fontSize = TypeScale.body) },
+            text = {
+                Column(
+                    Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        full.ifBlank { "没有结果" },
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("小部件结果", full))
+                    Toast.makeText(ctx, "已复制全部结果", Toast.LENGTH_SHORT).show()
+                }) { Text("复制") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    WidgetResults.clear(ctx, wid)
+                    ShellWidgetProvider.update(ctx, wid)
+                    resultView = null
+                    Toast.makeText(ctx, "已清空，小部件回到命令预览", Toast.LENGTH_SHORT).show()
+                }) { Text("清空结果", color = MaterialTheme.colorScheme.outline) }
+            }
+        )
     }
 }
