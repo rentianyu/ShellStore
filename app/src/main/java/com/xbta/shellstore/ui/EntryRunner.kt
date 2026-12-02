@@ -43,7 +43,8 @@ object EntryRunner {
         ctx: Context,
         entryId: String,
         fallbackCmd: String,
-        valuesOverride: Map<String, String> = emptyMap()
+        valuesOverride: Map<String, String> = emptyMap(),
+        timeoutSec: Long = 0L
     ): Outcome {
         // 快捷方式与磁贴都可能是冷启动（进程新建），要先把 Store 里那份条目读回来
         runCatching { Store.init(ctx) }
@@ -60,6 +61,7 @@ object EntryRunner {
                 val cmd = CommandRenderer.primaryText(entry, values, -1)
                 val r = ShellExec.runProfiles(
                     ctx, cmd, Store.runProfilesFor(entry.id),
+                    timeoutSec = timeoutSec,
                     entryId = entry.id, title = entry.title
                 )
                 val first = r.out.lineSequence().firstOrNull().orEmpty().trim()

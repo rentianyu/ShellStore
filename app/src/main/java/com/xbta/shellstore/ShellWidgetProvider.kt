@@ -3,6 +3,7 @@ package com.xbta.shellstore
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.widget.RemoteViews
 import com.xbta.shellstore.core.CommandRenderer
 import com.xbta.shellstore.data.Store
 import com.xbta.shellstore.data.WidgetResults
+import com.xbta.shellstore.ui.EntryRunner
 
 /**
  * 桌面小部件的统一实现。
@@ -53,6 +55,13 @@ open class ShellWidgetBase : AppWidgetProvider() {
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
+        // 小部件点击：走广播在后台执行，不启动任何界面（用 Activity 会把 App 整个 task 拉到前台）
+        if (intent.action == ShellWidgets.ACTION_RUN) {
+            val id = intent.getIntExtra(ShellWidgets.EXTRA_WIDGET_ID, -1)
+            val entryId = intent.getStringExtra(ShellWidgets.EXTRA_ENTRY_ID).orEmpty()
+            if (id >= 0) ShellWidgets.runFromWidget(ctx, id, entryId, goAsync())
+            return
+        }
         super.onReceive(ctx, intent)
         if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) ShellWidgets.updateAll(ctx)
     }
@@ -97,6 +106,20 @@ class ShellWidgetLarge : ShellWidgetBase()
  */
 object ShellWidgets {
 
+    /** 小部件点击 → 后台执行（广播，不启动界面） */
+    const val ACTION_RUN = "com.xbta.shellstore.action.WIDGET_RUN"
+    const val EXTRA_WIDGET_ID = "widget_id"
+    const val EXTRA_ENTRY_ID = "entry_id"
+
+    /**
+     * 小部件里执行命令的超时上限。广播的 goAsync 窗口约 60 秒（超了系统会 ANR），
+     * 取 20 秒留足余量；命令本身更久的话，让用户到 App 里点运行（那里不受限制）。
+     */
+    private const val WIDGET_TIMEOUT_SEC = 20L
+
+    /** 正在执行的小部件 id：连点同一格不重复跑 */
+    private val running = java.util.concurrent.ConcurrentHashMap<Int, Boolean>()
+
     /** 注册在 manifest 里的全部尺寸；新增尺寸时这里和 manifest 要一起加 */
     val CLASSES: List<Class<out AppWidgetProvider>> = listOf(
         ShellWidgetProvider::class.java,
@@ -128,6 +151,59 @@ object ShellWidgets {
 
     fun updateAll(ctx: Context) {
         ids(ctx).forEach { update(ctx, it) }
+    }
+
+    /** 执行中先把格子改成「执行中…」，点完立刻有反馈 */
+    private fun markRunning(ctx: Context, id: Int) {
+        runCatching {
+            val v = build(ctx, id)
+            v.setTextViewText(R.id.widget_cmd, "执行中…")
+            v.setTextViewTextSize(R.id.widget_cmd, TypedValue.COMPLEX_UNIT_SP, 13f)
+            v.setTextViewText(R.id.widget_hint, "")
+            v.setViewVisibility(R.id.widget_hint, View.GONE)
+            AppWidgetManager.getInstance(ctx).updateAppWidget(id, v)
+        }
+    }
+
+    /**
+     * 点击小部件后的后台执行：不弹界面、不打开 App，跑完把输出写回这一格。
+     *
+     * @param pr goAsync 拿到的 PendingResult，跑完必须 finish，否则系统会一直等这条广播
+     */
+    fun runFromWidget(ctx: Context, id: Int, entryId: String, pr: BroadcastReceiver.PendingResult?) {
+        val app = ctx.applicationContext
+        fun release() = runCatching { pr?.finish() }
+
+        // 只认「这一格确实绑了这条命令」，防止外部伪造同样的广播来触发执行
+        val bound = runCatching {
+            Store.init(app)
+            Store.settings.value.widgetEntries[id.toString()].orEmpty()
+        }.getOrDefault("")
+        if (entryId.isBlank() || bound != entryId) {
+            release()
+            return
+        }
+        // 同一格连点：忽略后面的，避免并发跑同一命令
+        if (running.putIfAbsent(id, true) != null) {
+            release()
+            return
+        }
+        markRunning(app, id)
+        Thread {
+            try {
+                val out = EntryRunner.runOutcome(
+                    app, entryId, "", emptyMap(), timeoutSec = WIDGET_TIMEOUT_SEC
+                )
+                reportResult(app, id, entryId, out.output.ifBlank { out.toast })
+            } catch (e: Throwable) {
+                runCatching {
+                    reportResult(app, id, entryId, "执行失败：" + (e.message ?: e.javaClass.simpleName))
+                }
+            } finally {
+                running.remove(id)
+                release()
+            }
+        }.apply { name = "widget-run-$id" }.start()
     }
 
     /**
@@ -232,27 +308,26 @@ object ShellWidgets {
     private val COLOR_FAIL = 0xFFC0392B.toInt()
 
     private fun clickIntent(ctx: Context, id: Int, entryId: String): PendingIntent {
-        // 未指定（或条目失效）→ 打开 App 里的小部件设置页去选
-        if (entryId.isBlank()) {
-            val open = Intent(ctx, MainActivity::class.java).apply {
-                action = Intent.ACTION_VIEW
-                data = android.net.Uri.parse("shellstore://widgets")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        // 已绑定且条目还在 → 纯后台执行，不启动任何界面
+        if (entryId.isNotBlank() && Store.entryById(entryId) != null) {
+            val run = Intent(ctx, ShellWidgetProvider::class.java).apply {
+                action = ACTION_RUN
+                putExtra(EXTRA_WIDGET_ID, id)
+                putExtra(EXTRA_ENTRY_ID, entryId)
             }
-            return PendingIntent.getActivity(
-                ctx, id, open,
+            return PendingIntent.getBroadcast(
+                ctx, id, run,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
-        val run = Intent(ctx, RunCommandActivity::class.java).apply {
-            action = RunCommandActivity.ACTION_RUN
-            putExtra(RunCommandActivity.EXTRA_ENTRY_ID, entryId)
-            // 带上 widgetId：跑完把结果写回这个小部件
-            putExtra(RunCommandActivity.EXTRA_WIDGET_ID, id)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        // 没绑定 / 绑的条目已失效：这时才需要开界面，跳到「桌面小部件」页去选
+        val open = Intent(ctx, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = android.net.Uri.parse("shellstore://widgets")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return PendingIntent.getActivity(
-            ctx, id, run,
+            ctx, id, open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
