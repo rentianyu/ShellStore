@@ -24,7 +24,8 @@ import com.xbta.shellstore.ui.EntryRunner
 /**
  * 桌面小部件的统一实现。
  *
- * 同一套「显示 + 点击执行」逻辑注册成 4 个尺寸（2×1 / 2×2 / 4×2 / 4×4），
+ * 同一套「显示 + 双击刷新」逻辑注册成 4 个尺寸（2×1 / 2×2 / 4×2 / 4×4），
+ * 单击无反应（防误触），双击才执行命令 / 重新抓取网址并把结果写回格子，
  * 用户在系统的「小组件」列表里可以直接挑尺寸，不必依赖 launcher 支持自由拉伸。
  * 内容按实际格子尺寸自适应（[ShellWidgets.build] 里按 options 定行数与字号）。
  *
@@ -90,9 +91,9 @@ class ShellWidgetProvider : ShellWidgetBase() {
             ShellWidgets.updateAll(ctx)
         }
 
-        /** 执行完把结果写回：这次点的那格 + 所有绑了同一条命令的小部件 */
-        fun reportResult(ctx: Context, widgetId: Int, entryId: String, msg: String) {
-            ShellWidgets.reportResult(ctx, widgetId, entryId, msg)
+        /** 执行完把结果写回这一格 */
+        fun reportResult(ctx: Context, widgetId: Int, text: String) {
+            ShellWidgets.reportResult(ctx, widgetId, text)
         }
     }
 }
@@ -124,6 +125,26 @@ object ShellWidgets {
 
     /** 正在执行的小部件 id：连点同一格不重复跑 */
     private val running = java.util.concurrent.ConcurrentHashMap<Int, Boolean>()
+
+    /**
+     * 双击判定的时间窗。RemoteViews 没有双击事件（只有 onClick），
+     * 只能靠两次广播的间隔自己数：第一次只记时间、什么都不做，窗口内的第二次才执行。
+     */
+    private const val DOUBLE_TAP_MS = 420L
+
+    /** widgetId → 上一次点击的时刻（elapsedRealtime）。单击不留任何痕迹，只记最近一次 */
+    private val lastTap = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+
+    private fun isDoubleTap(id: Int): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val prev = lastTap[id]
+        if (prev != null && now - prev in 0..DOUBLE_TAP_MS) {
+            lastTap.remove(id)
+            return true
+        }
+        lastTap[id] = now
+        return false
+    }
 
     /** 注册在 manifest 里的全部尺寸；新增尺寸时这里和 manifest 要一起加 */
     val CLASSES: List<Class<out AppWidgetProvider>> = listOf(
@@ -224,6 +245,11 @@ object ShellWidgets {
             release()
             return
         }
+        // 单击无反应；窗口内的第二次点击才算刷新
+        if (!isDoubleTap(id)) {
+            release()
+            return
+        }
         // 同一格连点：忽略后面的，避免并发跑同一命令
         if (running.putIfAbsent(id, true) != null) {
             release()
@@ -235,23 +261,23 @@ object ShellWidgets {
                 if (entryId.startsWith("combo-")) {
                     // 组合卡片：按类型跑完整编排（开关推进一格 / 序列跑全步）
                     val r = Store.runComboBlocking(entryId)
-                    reportResult(app, id, entryId, r.detail.ifBlank { r.toast })
+                    reportResult(app, id, r.detail.ifBlank { r.toast })
                 } else {
                     // 纯网址卡片：点击不是打开浏览器，而是抓回来按类型渲染
                     val s = Store.settings.value
                     val url = if (s.widgetShowResult && s.widgetFetchUrl) webUrlOf(Store.entryById(entryId)) else null
                     if (url != null) {
-                        runUrl(app, id, entryId, url)
+                        runUrl(app, id, url)
                     } else {
                         val out = EntryRunner.runOutcome(
                             app, entryId, "", emptyMap(), timeoutSec = WIDGET_TIMEOUT_SEC
                         )
-                        reportResult(app, id, entryId, out.output.ifBlank { out.toast })
+                        reportResult(app, id, out.output.ifBlank { out.toast })
                     }
                 }
             } catch (e: Throwable) {
                 runCatching {
-                    reportResult(app, id, entryId, "执行失败：" + (e.message ?: e.javaClass.simpleName))
+                    reportResult(app, id, "执行失败：" + (e.message ?: e.javaClass.simpleName))
                 }
             } finally {
                 running.remove(id)
@@ -275,13 +301,13 @@ object ShellWidgets {
     }
 
     /** 抓网址：图片写成位图文件，其它类型渲染成文本写回格子 */
-    private fun runUrl(ctx: Context, id: Int, entryId: String, url: String) {
+    private fun runUrl(ctx: Context, id: Int, url: String) {
         val fr = WebFetch.fetch(url, maxBytes = 3 * 1024 * 1024)
         if (fr.ok && fr.kind == WebFetch.Kind.IMAGE && fr.image != null) {
             if (WidgetResults.putImage(ctx, id, fr.image)) {
                 update(ctx, id)
             } else {
-                reportResult(ctx, id, entryId, "抓取失败：图片解码不出来")
+                reportResult(ctx, id, "抓取失败：图片解码不出来")
             }
             return
         }
@@ -290,27 +316,15 @@ object ShellWidgets {
             fr.ok -> "（内容为空）"
             else -> "抓取失败：" + fr.error
         }
-        reportResult(ctx, id, entryId, text)
+        reportResult(ctx, id, text)
     }
 
-    /**
-     * 执行完回写结果：
-     * 1. 本次点击的那格；
-     * 2. 兜底——所有绑定了同一条命令的小部件（旧版 PendingIntent 没带 widgetId 时也能更新到）。
-     */
-    fun reportResult(ctx: Context, widgetId: Int, entryId: String, msg: String) {
+    /** 执行完把结果写回本次点击的那一格并刷新 */
+    fun reportResult(ctx: Context, widgetId: Int, text: String) {
+        if (widgetId < 0) return
         runCatching {
-            val targets = LinkedHashSet<Int>()
-            if (widgetId >= 0) targets.add(widgetId)
-            if (entryId.isNotBlank()) {
-                Store.settings.value.widgetEntries.forEach { (k, v) ->
-                    if (v == entryId) k.toIntOrNull()?.let { targets.add(it) }
-                }
-            }
-            targets.forEach { id ->
-                WidgetResults.put(ctx, id, msg)
-                update(ctx, id)
-            }
+            WidgetResults.put(ctx, widgetId, text)
+            update(ctx, widgetId)
         }
     }
 
@@ -420,7 +434,7 @@ object ShellWidgets {
                     .getOrDefault("")
                 views.setTextViewText(R.id.widget_cmd, combo.title + "\n" + state)
                 views.setTextColor(R.id.widget_cmd, COLOR_PREVIEW)
-                views.setTextViewText(R.id.widget_hint, "点击执行")
+                views.setTextViewText(R.id.widget_hint, "双击刷新")
                 views.setViewVisibility(R.id.widget_hint, if (tiny) View.GONE else View.VISIBLE)
             }
 
@@ -437,7 +451,7 @@ object ShellWidgets {
                     views.setTextViewText(R.id.widget_cmd, cmd.trim())
                 }
                 views.setTextColor(R.id.widget_cmd, COLOR_PREVIEW)
-                views.setTextViewText(R.id.widget_hint, "点击执行")
+                views.setTextViewText(R.id.widget_hint, "双击刷新")
                 views.setViewVisibility(R.id.widget_hint, if (tiny) View.GONE else View.VISIBLE)
             }
         }
