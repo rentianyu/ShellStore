@@ -24,11 +24,20 @@ object Updater {
     const val REPO = "rentianyu/ShellStore"
     private const val ASSET_NAME = "app-release.apk"
 
-    /** 抓页面/接口用的线路（这几条实测能返回 HTML 或 JSON） */
+    /** 主分发通道：R2 直链（f.xbta.cc 自定义域，外链流量不计费） */
+    private const val R2_APK_BASE = "https://f.xbta.cc/apk/"
+
+    /** 版本清单：CI 每次发版写一份，几 KB，比抓 GitHub 页面快也省额度 */
+    private const val R2_LATEST = "https://f.xbta.cc/apk/ShellStore-latest.json"
+
+    /**
+     * 抓页面/接口用的线路（这几条实测能返回 HTML 或 JSON）。
+     * p.xbta.cc 是自建 Cloudflare Worker，下载走它会吃免费额度，所以放在最后兜底。
+     */
     private val PROXIES = listOf(
-        "https://p.xbta.cc/",
         "https://gh-proxy.com/",
-        "https://ghfast.top/"
+        "https://ghfast.top/",
+        "https://p.xbta.cc/"
     )
 
     /** 两次 read 之间的最长间隔，超时算断流 */
@@ -38,8 +47,11 @@ object Updater {
     /** 整体下载预算：所有线路 + 重试加起来不超过这个时长 */
     private const val TOTAL_BUDGET_MS = 15L * 60 * 1000
 
-    /** version 已去掉前缀 v，用于比较与展示 */
-    data class Info(val version: String, val apkUrl: String)
+    /**
+     * @param apkUrl GitHub Release 原始地址（兜底线路用）
+     * @param r2Url  R2 直链（首选；为空表示该版本还没同步到 R2）
+     */
+    data class Info(val version: String, val apkUrl: String, val r2Url: String = "")
 
     data class CheckResult(val info: Info?, val error: String? = null) {
         val ok: Boolean get() = info != null
@@ -63,7 +75,24 @@ object Updater {
     private fun releaseUrl(tag: String) =
         "https://github.com/$REPO/releases/download/$tag/$ASSET_NAME"
 
+    /** R2 上的文件名固定为 ShellStore-<版本>.apk（CI 上传时就是这个规则） */
+    private fun r2Url(version: String) = R2_APK_BASE + "ShellStore-$version.apk"
+
     fun checkLatest(): CheckResult {
+        // 0) R2 版本清单（最快、不占 CF 额度）：latest.json 里带 version / tag / 文件名
+        runCatching {
+            val r = Net.get(R2_LATEST + "?t=" + System.currentTimeMillis(), timeoutMs = 8000)
+            if (!r.ok) return@runCatching
+            val text = r.text.orEmpty()
+            if (text.isBlank()) return@runCatching
+            val ver = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(text)
+                ?.groupValues?.get(1)?.removePrefix("v")
+            if (ver.isNullOrBlank()) return@runCatching
+            val tag = Regex("\"tag\"\\s*:\\s*\"([^\"]+)\"").find(text)
+                ?.groupValues?.get(1) ?: "v$ver"
+            return CheckResult(Info(ver, releaseUrl(tag), r2Url(ver)))
+        }
+
         // 1) 页面通道：跟随 302 后 HTML 里带着真实 tag
         for (p in PROXIES) {
             val r = Net.get(p + "https://github.com/$REPO/releases/latest", timeoutMs = 20000)
@@ -73,7 +102,8 @@ object Updater {
             val tag = Regex("""releases/tag/(v?[0-9][A-Za-z0-9._\-]*)""")
                 .find(html)?.groupValues?.get(1)
             if (!tag.isNullOrBlank()) {
-                return CheckResult(Info(tag.removePrefix("v"), releaseUrl(tag)))
+                val ver = tag.removePrefix("v")
+                return CheckResult(Info(ver, releaseUrl(tag), r2Url(ver)))
             }
         }
         // 2) API 通道
@@ -83,7 +113,8 @@ object Updater {
             val text = r.text.orEmpty()
             val tag = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
             if (!tag.isNullOrBlank()) {
-                return CheckResult(Info(tag.removePrefix("v"), releaseUrl(tag)))
+                val ver = tag.removePrefix("v")
+                return CheckResult(Info(ver, releaseUrl(tag), r2Url(ver)))
             }
         }
         return CheckResult(null, "检查失败：网络不可达或发布页结构变化")
@@ -145,7 +176,11 @@ object Updater {
         }
 
         val part = partFile(ctx, info.version)
-        val lines = Mirrors.apkUrls(info.apkUrl)
+        // R2 直链排第一：不是 GitHub 域名，不走任何反代；拿不到（老版本没传 R2）再退回 GitHub 多线路
+        val lines = buildList {
+            if (info.r2Url.isNotBlank()) add("r2" to info.r2Url)
+            addAll(Mirrors.apkUrls(info.apkUrl))
+        }
         val started = System.currentTimeMillis()
         var last = "所有下载线路都失败了"
         var rounds = 0

@@ -1,10 +1,12 @@
 name: build-apk
 
 # 沙箱无本地 Android SDK，出包完全依赖这条流水线。
-# 交付方式：产物直接挂 GitHub Release，下载链接 = 代理前缀 + release asset（不传 R2）。
+# 交付方式（2026-12-03 起）：tag 构建除了挂 GitHub Release，还会把 APK 同步一份到 R2 的
+#   https://f.xbta.cc/apk/ShellStore-<版本>.apk ，App 内检查更新就从这个直链下载
+#   （R2 外链流量不计费；p.xbta.cc 是 Cloudflare Worker，走它下载会吃掉免费额度）。
 #   分支构建 -> 只编译验证（aapt2/apksigner 体检 + 30 天 artifact），不出 Release
-#   tag v*   -> 正式 Release（唯一的分发出口）
-# 前提：仓库必须 public，否则匿名下载拿不到（返回 9 字节错误体），代理也救不了。
+#   tag v*   -> 正式 Release + R2 发布（apk/ 前缀 + latest.json 版本清单）
+# 前提：仓库必须 public（GitHub 侧只是备份，主要分发走 R2）。
 
 on:
   push:
@@ -144,3 +146,46 @@ jobs:
         with:
           files: out/*.apk
           generate_release_notes: true
+
+      # 主分发通道：R2（f.xbta.cc 直链，流量不计费）。
+      # 凭据走 repo secrets，命令里只引用变量，日志不会出现密钥；aws cli 默认不打印凭据。
+      # latest.json 是 App「检查更新」读的版本清单（比抓 GitHub 页面快且不占 CF 额度）。
+      - name: Publish to R2 (f.xbta.cc/apk)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${R2_ENDPOINT:-}" ]; then
+            echo "缺少 R2 secrets（R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT）"; exit 1
+          fi
+          EP=$(printf '%s' "$R2_ENDPOINT" | sed 's:/*$::')
+          VER=$(grep -E '^VERSION_NAME=' gradle.properties | head -1 | cut -d= -f2 | tr -d ' \r')
+          [ -n "$VER" ] || { echo "读不到 VERSION_NAME"; exit 1; }
+          APK=$(ls out/app-release.apk 2>/dev/null || ls out/*.apk | head -1)
+          SIZE=$(stat -c %s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+
+          aws s3 cp "$APK" "s3://file/apk/ShellStore-$VER.apk" \
+            --endpoint-url "$EP" \
+            --content-type application/vnd.android.package-archive \
+            --cache-control "public, max-age=31536000, immutable"
+
+          printf '{"version":"%s","apk":"ShellStore-%s.apk","size":%s,"sha256":"%s","tag":"%s","at":"%s"}' \
+            "$VER" "$VER" "$SIZE" "$SHA" "$GITHUB_REF_NAME" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > "$RUNNER_TEMP/latest.json"
+          aws s3 cp "$RUNNER_TEMP/latest.json" "s3://file/apk/ShellStore-latest.json" \
+            --endpoint-url "$EP" \
+            --content-type "application/json; charset=utf-8" \
+            --cache-control "public, max-age=60"
+
+          # 回读校验（对象大小与本地一致才算成功）
+          REMOTE=$(aws s3api head-object --bucket file --key "apk/ShellStore-$VER.apk" \
+            --endpoint-url "$EP" --query ContentLength --output text)
+          echo "APK: https://f.xbta.cc/apk/ShellStore-$VER.apk （$REMOTE / $SIZE 字节）"
+          [ "$REMOTE" = "$SIZE" ] || { echo "上传后大小不一致"; exit 1; }
+          echo "latest.json: https://f.xbta.cc/apk/ShellStore-latest.json"
+
