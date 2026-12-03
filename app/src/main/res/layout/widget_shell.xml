@@ -37,6 +37,21 @@
         android:visibility="gone"
         android:contentDescription="@string/app_name" />
 
+    <!-- 长图：RemoteViews 里唯一支持上下滑动的白名单容器。
+         文本/缩略图模式隐藏它，图片按列宽切段后由 WidgetImageService 逐行提供。 -->
+    <ListView
+        android:id="@+id/widget_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:scrollbars="vertical"
+        android:background="@android:color/transparent"
+        android:cacheColorHint="@android:color/transparent"
+        android:visibility="gone"
+        android:contentDescription="@string/app_name" />
+
     <TextView
         android:id="@+id/widget_hint"
         android:layout_width="match_parent"

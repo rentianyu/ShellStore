@@ -9,16 +9,15 @@ import java.io.FileOutputStream
 /**
  * 小部件「上次执行结果」的落盘位置。
  *
- * 存 SharedPreferences 而不是 settings.json：结果是一次性的运行输出，
- * 变化频率远高于设置项，塞进 settings 会让每次执行都整份重写配置文件。
+ * 文本结果存 SharedPreferences（一次性的运行输出，变化频率远高于设置项，
+ * 塞进 settings 会让每次执行都整份重写配置文件）。
  *
- * key 形如 `wres_<widgetId>`（结果文本）与 `wres_<widgetId>_at`（时间戳）。
+ * 图片结果存 cacheDir/widgets/w<id>.img：
+ *   - 落盘时按「最长边 2048」保存高清原图，不再一刀切缩到 420px；
+ *   - 显示时按**格子实际列宽**解码（[decodeForWidth]），宽度与列宽一致 = 铺满列宽；
+ *   - 长图走 ListView 分段（[segments]），段图转 RGB_565 控制在 Binder 单次事务上限内。
  *
- * 网址卡片抓到图片时，不放 prefs（体积大、也没法直接给 RemoteViews），
- * 而是缩到 [IMG_MAX_PX] 以内写成 cacheDir/widgets/w<id>.img：
- *   - 缩到 420px 是因为 RemoteViews 传 bitmap 走 Binder，几 MB 的原图会
- *     直接失败（FAILED BINDER TRANSACTION），420×420×4 ≈ 700KB 是安全区；
- *   - 文本与图片互斥：写文本时删图片，写图片时清文本。
+ * 文本与图片互斥：写文本时删图片，写图片时清文本。
  */
 object WidgetResults {
 
@@ -27,8 +26,11 @@ object WidgetResults {
     /** 单条结果最多存这么多字符（约几百行，足够小部件查看；再长就截断并注明） */
     private const val MAX_LEN = 20000
 
-    /** 图片结果的最大边长（px）：太大撑爆 Binder，太小看不清 */
-    const val IMG_MAX_PX = 420
+    /** 落盘图片的最长边（px）：比旧版 420 高 5 倍，宽图/长图都能看清 */
+    const val IMG_MAX_PX = 2048
+
+    /** 每一段图片的字节上限；Binder 单次事务约 1MB，留一半余量给 RemoteViews 其它字段 */
+    const val SEG_MAX_BYTES = 480_000
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
@@ -62,7 +64,7 @@ object WidgetResults {
     fun hasImage(ctx: Context, widgetId: Int): Boolean = runCatching { imageFile(ctx, widgetId).exists() }.getOrDefault(false)
 
     /**
-     * 存图片：先按 [IMG_MAX_PX] 缩放再落盘（原图可能几 MB，必须瘦身）。
+     * 存图片：按 [IMG_MAX_PX] 缩放后落盘（原图可能几 MB，仍要限一次上限）。
      * @return 是否成功
      */
     fun putImage(ctx: Context, widgetId: Int, bytes: ByteArray, maxPx: Int = IMG_MAX_PX): Boolean {
@@ -71,7 +73,7 @@ object WidgetResults {
             val f = imageFile(ctx, widgetId)
             FileOutputStream(f).use { out ->
                 if (bmp.hasAlpha()) bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-                else bmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                else bmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
             }
             bmp.recycle()
             // 图片结果覆盖掉上一次的文本
@@ -83,10 +85,63 @@ object WidgetResults {
         }.getOrDefault(false)
     }
 
-    /** 读出来给小部件（文件已经是 ≤420px 的小图，解码很快） */
-    fun bitmapFor(ctx: Context, widgetId: Int): Bitmap? = runCatching {
+    /**
+     * 按格子列宽解码：图片宽度 = [targetWidthPx]，高度按原始比例（可能很长）。
+     * 用 inSampleSize 先降采样再精确缩放，避免大图一次解码吃满内存。
+     */
+    fun decodeForWidth(ctx: Context, widgetId: Int, targetWidthPx: Int): Bitmap? = runCatching {
         val f = imageFile(ctx, widgetId)
-        if (!f.exists() || f.length() == 0L) null else BitmapFactory.decodeFile(f.absolutePath)
+        if (!f.exists() || f.length() == 0L) return null
+        val width = targetWidthPx.coerceIn(120, 1600)
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        // 降采样到略大于目标宽度即可（|| 而不是 &&：长图/宽图都要限制）
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= width) sample *= 2
+        val opt = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bmp = BitmapFactory.decodeFile(f.absolutePath, opt) ?: return null
+
+        if (bmp.width <= width) return bmp
+        val ratio = width.toFloat() / bmp.width
+        val h = (bmp.height * ratio).toInt().coerceAtLeast(1)
+        val out = runCatching { Bitmap.createScaledBitmap(bmp, width, h, true) }.getOrNull() ?: bmp
+        if (out !== bmp) bmp.recycle()
+        out
+    }.getOrNull()
+
+    /**
+     * 把「按列宽铺满」的整图切成若干段，供 ListView 上下滑动显示。
+     * 段高按字节上限反推：宽 × 高 × 2（RGB_565） ≤ [SEG_MAX_BYTES]，
+     * 这样每一段经 Binder 传给 launcher 都不会触发 FAILED BINDER TRANSACTION。
+     */
+    fun segments(src: Bitmap, widthPx: Int): List<Bitmap> {
+        val segH = (SEG_MAX_BYTES / (widthPx * 2)).coerceIn(120, 900)
+        val out = ArrayList<Bitmap>()
+        var y = 0
+        while (y < src.height) {
+            val h = minOf(segH, src.height - y)
+            val part = Bitmap.createBitmap(src, 0, y, src.width, h)
+            val seg = if (part.config == Bitmap.Config.RGB_565) part else {
+                runCatching { part.copy(Bitmap.Config.RGB_565, false) }.getOrDefault(part)
+                    .also { if (it !== part) part.recycle() }
+            }
+            out.add(seg)
+            y += h
+        }
+        return out
+    }
+
+    /** 小尺寸（高度不够放下 ListView）时的降级缩略图，仍走 Binder 安全区 */
+    fun bitmapFor(ctx: Context, widgetId: Int): Bitmap? = runCatching {
+        val bmp = decodeForWidth(ctx, widgetId, 420) ?: return null
+        val seg = if (bmp.config == Bitmap.Config.RGB_565) bmp else {
+            runCatching { bmp.copy(Bitmap.Config.RGB_565, false) }.getOrDefault(bmp)
+                .also { if (it !== bmp) bmp.recycle() }
+        }
+        seg
     }.getOrNull()
 
     fun clearImage(ctx: Context, widgetId: Int) {
@@ -123,7 +178,7 @@ object WidgetResults {
         if (bw <= 0 || bh <= 0) return null
 
         var sample = 1
-        while (bw / (sample * 2) >= maxPx && bh / (sample * 2) >= maxPx) sample *= 2
+        while (bw / (sample * 2) >= maxPx || bh / (sample * 2) >= maxPx) sample *= 2
 
         val opt = BitmapFactory.Options().apply { inSampleSize = sample }
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opt) ?: return null

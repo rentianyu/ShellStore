@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    小部件声明：
-    - resizeMode + minResizeWidth/Height 让桌面可以自由拉伸（最小 2×2 格），
-      拉伸后由 ShellWidgetProvider.onAppWidgetOptionsChanged 重排行数与字号
-    - updatePeriodMillis=0：不靠系统定时刷新，全部由 App 主动 update
--->
+<!-- 2×2：5×7 网格内的一种尺寸。minResize 放到 1 格，用户还能自由拉伸 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
     android:minHeight="110dp"
-    android:minResizeWidth="110dp"
-    android:minResizeHeight="110dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"

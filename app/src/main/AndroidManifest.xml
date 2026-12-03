@@ -47,19 +47,91 @@
             </intent-filter>
         </activity>
 
-        <!-- 桌面小部件：一个格子绑一条命令，点一下执行。
-             2×2 是历史组件名，已放桌面上的实例属于它，不能改名/删除；
-             其余三个是预置尺寸，和 2×2 共用同一套逻辑与绑定数据。 -->
+        <!-- 桌面小部件：5×7 网格内 1×1 ~ 5×7 全部 35 种尺寸各一个组件。
+             历史组件名（2×2 / 2×1 / 4×2 / 4×4）必须保留，桌面上已有实例属于它们。
+             所有尺寸共用同一套显示/点击逻辑，绑定与结果按 widgetId 存，换尺寸不用重新绑。 -->
         <receiver
-            android:name=".ShellWidgetProvider"
-            android:label="Shell 商店 2×2"
+            android:name=".ShellWidget_1x1"
+            android:label="Shell 商店 1×1"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
+                android:resource="@xml/widget_info_1x1" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_1x2"
+            android:label="Shell 商店 1×2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_1x2" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_1x3"
+            android:label="Shell 商店 1×3"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_1x3" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_1x4"
+            android:label="Shell 商店 1×4"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_1x4" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_1x5"
+            android:label="Shell 商店 1×5"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_1x5" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_1x6"
+            android:label="Shell 商店 1×6"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_1x6" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_1x7"
+            android:label="Shell 商店 1×7"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_1x7" />
         </receiver>
 
         <receiver
@@ -75,6 +147,174 @@
         </receiver>
 
         <receiver
+            android:name=".ShellWidgetProvider"
+            android:label="Shell 商店 2×2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_2x3"
+            android:label="Shell 商店 2×3"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x3" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_2x4"
+            android:label="Shell 商店 2×4"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x4" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_2x5"
+            android:label="Shell 商店 2×5"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x5" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_2x6"
+            android:label="Shell 商店 2×6"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x6" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_2x7"
+            android:label="Shell 商店 2×7"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x7" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_3x1"
+            android:label="Shell 商店 3×1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_3x1" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_3x2"
+            android:label="Shell 商店 3×2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_3x2" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_3x3"
+            android:label="Shell 商店 3×3"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_3x3" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_3x4"
+            android:label="Shell 商店 3×4"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_3x4" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_3x5"
+            android:label="Shell 商店 3×5"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_3x5" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_3x6"
+            android:label="Shell 商店 3×6"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_3x6" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_3x7"
+            android:label="Shell 商店 3×7"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_3x7" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_4x1"
+            android:label="Shell 商店 4×1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x1" />
+        </receiver>
+
+        <receiver
             android:name=".ShellWidgetWide"
             android:label="Shell 商店 4×2"
             android:exported="true">
@@ -84,6 +324,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_4x2" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_4x3"
+            android:label="Shell 商店 4×3"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x3" />
         </receiver>
 
         <receiver
@@ -97,6 +349,133 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_4x4" />
         </receiver>
+
+        <receiver
+            android:name=".ShellWidget_4x5"
+            android:label="Shell 商店 4×5"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x5" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_4x6"
+            android:label="Shell 商店 4×6"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x6" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_4x7"
+            android:label="Shell 商店 4×7"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x7" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_5x1"
+            android:label="Shell 商店 5×1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x1" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_5x2"
+            android:label="Shell 商店 5×2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x2" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_5x3"
+            android:label="Shell 商店 5×3"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x3" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_5x4"
+            android:label="Shell 商店 5×4"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x4" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_5x5"
+            android:label="Shell 商店 5×5"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x5" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_5x6"
+            android:label="Shell 商店 5×6"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x6" />
+        </receiver>
+
+        <receiver
+            android:name=".ShellWidget_5x7"
+            android:label="Shell 商店 5×7"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x7" />
+        </receiver>
+
+        <!-- 长图滚动：RemoteViews 里唯一能上下滑的白名单容器是 ListView，
+             由 RemoteViewsService 按列宽切段提供每一行 -->
+        <service
+            android:name=".WidgetImageService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
 
         <!-- 添加小部件时系统调起，用来选命令 -->
         <activity

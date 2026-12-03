@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
@@ -126,10 +127,41 @@ object ShellWidgets {
 
     /** 注册在 manifest 里的全部尺寸；新增尺寸时这里和 manifest 要一起加 */
     val CLASSES: List<Class<out AppWidgetProvider>> = listOf(
-        ShellWidgetProvider::class.java,
+        ShellWidget_1x1::class.java,
+        ShellWidget_1x2::class.java,
+        ShellWidget_1x3::class.java,
+        ShellWidget_1x4::class.java,
+        ShellWidget_1x5::class.java,
+        ShellWidget_1x6::class.java,
+        ShellWidget_1x7::class.java,
         ShellWidgetSmall::class.java,
+        ShellWidgetProvider::class.java,
+        ShellWidget_2x3::class.java,
+        ShellWidget_2x4::class.java,
+        ShellWidget_2x5::class.java,
+        ShellWidget_2x6::class.java,
+        ShellWidget_2x7::class.java,
+        ShellWidget_3x1::class.java,
+        ShellWidget_3x2::class.java,
+        ShellWidget_3x3::class.java,
+        ShellWidget_3x4::class.java,
+        ShellWidget_3x5::class.java,
+        ShellWidget_3x6::class.java,
+        ShellWidget_3x7::class.java,
+        ShellWidget_4x1::class.java,
         ShellWidgetWide::class.java,
-        ShellWidgetLarge::class.java
+        ShellWidget_4x3::class.java,
+        ShellWidgetLarge::class.java,
+        ShellWidget_4x5::class.java,
+        ShellWidget_4x6::class.java,
+        ShellWidget_4x7::class.java,
+        ShellWidget_5x1::class.java,
+        ShellWidget_5x2::class.java,
+        ShellWidget_5x3::class.java,
+        ShellWidget_5x4::class.java,
+        ShellWidget_5x5::class.java,
+        ShellWidget_5x6::class.java,
+        ShellWidget_5x7::class.java
     )
 
     private fun component(ctx: Context, cls: Class<out AppWidgetProvider>) = ComponentName(ctx, cls)
@@ -144,8 +176,13 @@ object ShellWidgets {
         CLASSES.flatMap { idsOf(ctx, it).toList() }.toIntArray()
 
     /** 该 id 属于哪个尺寸的 provider；找不到返回 null */
-    fun ownerOf(ctx: Context, id: Int): Class<out AppWidgetProvider>? =
-        CLASSES.firstOrNull { idsOf(ctx, it).contains(id) }
+    fun ownerOf(ctx: Context, id: Int): Class<out AppWidgetProvider>? {
+        // 35 个尺寸不能逐个 getAppWidgetIds（35 次 IPC），直接问系统这个 id 属于谁
+        val provider = runCatching {
+            AppWidgetManager.getInstance(ctx).getAppWidgetInfo(id)?.provider
+        }.getOrNull() ?: return null
+        return CLASSES.firstOrNull { ComponentName(ctx, it) == provider }
+    }
 
     fun update(ctx: Context, id: Int): Boolean = runCatching {
         val mgr = AppWidgetManager.getInstance(ctx)
@@ -239,7 +276,7 @@ object ShellWidgets {
 
     /** 抓网址：图片写成位图文件，其它类型渲染成文本写回格子 */
     private fun runUrl(ctx: Context, id: Int, entryId: String, url: String) {
-        val fr = WebFetch.fetch(url)
+        val fr = WebFetch.fetch(url, maxBytes = 3 * 1024 * 1024)
         if (fr.ok && fr.kind == WebFetch.Kind.IMAGE && fr.image != null) {
             if (WidgetResults.putImage(ctx, id, fr.image)) {
                 update(ctx, id)
@@ -289,9 +326,10 @@ object ShellWidgets {
         val combo = if (entryId.isBlank()) null else Store.comboById(entryId)
 
         // ---- 结果：网址卡片抓到图片时显示图片，否则显示文本（先取出来：字号要按行数自适应）----
-        val resText = if (settings.widgetShowResult && entry != null) WidgetResults.text(ctx, id) else null
-        val resBmp = if (settings.widgetShowResult && entry != null && resText == null)
-            WidgetResults.bitmapFor(ctx, id) else null
+        val resText = if (settings.widgetShowResult && (entry != null || combo != null))
+            WidgetResults.text(ctx, id) else null
+        val hasImage = settings.widgetShowResult && (entry != null || combo != null) &&
+            resText == null && WidgetResults.hasImage(ctx, id)
 
         // ---- 尺寸自适应：格子实际大小由 launcher 通过 options 给出，换尺寸/拉伸后都会变 ----
         val opts = runCatching {
@@ -300,6 +338,12 @@ object ShellWidgets {
         val h = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) ?: 110
         val w = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110) ?: 110
         val tiny = h < 56
+        // 列宽（dp）→ 像素：图片按这个宽度解码，正好铺满格子宽度
+        // root 左右各 10dp padding，图片宽度按「内容区」算才是真正铺满列宽
+        val density = ctx.resources.displayMetrics.density
+        val widthPx = ((w - 20).coerceAtLeast(1) * density).toInt().coerceIn(120, 1600)
+        // 小格子放不下 ListView，才解码缩略图；大格子直接用按列宽分段的长图列表
+        val resBmp = if (hasImage && h < 100) WidgetResults.bitmapFor(ctx, id) else null
 
         // 字号：按宽度给基准，再按行数往下压 —— 内容越长字越小，一屏能塞下更多行
         val widthSp = when {
@@ -319,7 +363,8 @@ object ShellWidgets {
         val bodySp = if (tiny) widthSp else minOf(widthSp, lenSp)
         views.setTextViewTextSize(R.id.widget_cmd, TypedValue.COMPLEX_UNIT_SP, bodySp)
         views.setViewVisibility(R.id.widget_img, View.GONE)
-        // 2×1 只有一行高，截断；其余靠格子高度自然裁切（widget 里不能用 ScrollView）
+        views.setViewVisibility(R.id.widget_scroll, View.GONE)
+        // 2×1 只有一行高，截断；其余靠格子高度自然裁切（文本没有滚动容器）
         if (tiny) views.setInt(R.id.widget_cmd, "setMaxLines", 1)
 
         // ---- 内容：只显示执行结果；没执行过 / 未绑定才给提示 ----
@@ -334,8 +379,27 @@ object ShellWidgets {
                 views.setViewVisibility(R.id.widget_hint, View.VISIBLE)
             }
 
+            hasImage && h >= 100 -> {
+                // 长图：按列宽切段交给 ListView，桌面可直接上下滑动看全图
+                views.setViewVisibility(R.id.widget_cmd, View.GONE)
+                views.setViewVisibility(R.id.widget_img, View.GONE)
+                views.setViewVisibility(R.id.widget_scroll, View.VISIBLE)
+                val si = Intent(ctx, WidgetImageService::class.java).apply {
+                    putExtra(WidgetImageFactory.EXTRA_WIDGET_ID, id)
+                    putExtra(WidgetImageFactory.EXTRA_WIDTH_PX, widthPx)
+                    // 每个格子/每次尺寸变化都要不同的 Intent，否则系统会复用同一个 adapter
+                    data = Uri.parse("shellstore://widget-image/$id/$widthPx")
+                }
+                @Suppress("DEPRECATION")
+                views.setRemoteAdapter(R.id.widget_scroll, si)
+                views.setPendingIntentTemplate(R.id.widget_scroll, clickIntent(ctx, id, entryId))
+                AppWidgetManager.getInstance(ctx)
+                    .notifyAppWidgetViewDataChanged(id, R.id.widget_scroll)
+                views.setViewVisibility(R.id.widget_hint, View.GONE)
+            }
+
             resBmp != null -> {
-                // 网址卡片抓到图片：铺满格子显示原图，文字让位
+                // 小尺寸降级：铺满列宽的缩略图（仍走 Binder 安全区）
                 views.setViewVisibility(R.id.widget_cmd, View.GONE)
                 views.setViewVisibility(R.id.widget_img, View.VISIBLE)
                 views.setImageViewBitmap(R.id.widget_img, resBmp)
