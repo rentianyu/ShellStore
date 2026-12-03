@@ -44,6 +44,7 @@ object DeepLinkHandler {
         }
         return when (cmd.name) {
             "run" -> doRun(ctx, cmd)
+            "runcombo" -> doRunCombo(cmd)
             "copy" -> doCopy(ctx, cmd)
             "fav" -> doFav(cmd)
             "unfav" -> doUnfav(cmd)
@@ -117,6 +118,13 @@ object DeepLinkHandler {
         val id = cmd.id() ?: return "缺少 id（shellstore://run/<条目id>）"
         if (Store.entryById(id) == null) return "条目不存在：$id"
         return EntryRunner.run(ctx, id, "", cmd.entryParams())
+    }
+
+    /** 执行一张组合卡片（按类型走完整编排，游标与执行次数会写回） */
+    private suspend fun doRunCombo(cmd: DeepLink.Cmd): String? {
+        val id = cmd.id() ?: return "缺少 id（shellstore://runcombo/<组合id>）"
+        if (Store.comboById(id) == null) return "组合不存在：$id"
+        return withContext(Dispatchers.IO) { Store.runComboBlocking(id) }.toast
     }
 
     private fun doCopy(ctx: Context, cmd: DeepLink.Cmd): String? {

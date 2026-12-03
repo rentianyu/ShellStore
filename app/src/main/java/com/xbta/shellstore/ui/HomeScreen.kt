@@ -29,6 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xbta.shellstore.core.CategoryTree
+import com.xbta.shellstore.core.Combo
+import com.xbta.shellstore.core.ComboPlan
 import com.xbta.shellstore.core.EntryFilter
 import com.xbta.shellstore.core.FilterState
 import com.xbta.shellstore.core.Entry
@@ -78,6 +80,9 @@ fun HomeScreen(onOpen: (Page) -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     val refreshScope = rememberCoroutineScope()
     val ctx = LocalContext.current
+    val combos by Store.combos.collectAsState()
+    val comboCur by Store.comboCursors.collectAsState()
+    var runningCombo by remember { mutableStateOf<String?>(null) }
 
     // 滑到底时手指常常还压在最后一张卡片上，会误触卡片里的「执行 / 打开」按钮，
     // 进而唤起别的 App 或被系统回收。这里记住滚动结束时刻，EntryRow 内部据此忽略
@@ -169,6 +174,25 @@ fun HomeScreen(onOpen: (Page) -> Unit) {
             contentPadding = PaddingValues(start = Space.page, end = Space.page, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (settings.listStyle == ListStyle.LIST) 0.dp else 8.dp)
         ) {
+            if (!searchMode && combos.isNotEmpty()) {
+                item {
+                    ComboStrip(
+                        combos = combos,
+                        cursors = comboCur,
+                        running = runningCombo,
+                        onRun = { cb ->
+                            if (runningCombo == null) {
+                                runningCombo = cb.id
+                                Store.runCombo(cb.id) { r ->
+                                    runningCombo = null
+                                    Toast.makeText(ctx, r.toast, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        onAll = { onOpen(Page.Combos) }
+                    )
+                }
+            }
             if (searchMode && query.isBlank() && history.isNotEmpty()) {
                 item {
                     Row(
@@ -488,5 +512,69 @@ fun CatListScreen(cat: String, onBack: () -> Unit, onOpen: (Page) -> Unit) {
             onFoldChange = { Store.updateSettings(settings.copy(foldPreview = it)) },
             onDismiss = { viewOptions = false }
         )
+    }
+}
+
+/**
+ * 首页顶部的组合快捷条：横滑一屏放 3 张，点一下直接跑。
+ * 组合是「大类」，所以放在条目列表之前，位置比分类更靠上。
+ */
+@Composable
+private fun ComboStrip(
+    combos: List<Combo>,
+    cursors: Map<String, Int>,
+    running: String?,
+    onRun: (Combo) -> Unit,
+    onAll: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "组合",
+                fontSize = TypeScale.caption,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "全部 ›",
+                fontSize = TypeScale.caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clickable { onAll() }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+        }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            contentPadding = PaddingValues(vertical = 4.dp)
+        ) {
+            items(combos, key = { it.id }) { c ->
+                Column(
+                    Modifier
+                        .width(108.dp)
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable(enabled = running == null) { onRun(c) }
+                        .padding(10.dp)
+                ) {
+                    Text(c.kind.glyph, fontSize = TypeScale.body, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        c.title,
+                        fontSize = TypeScale.caption,
+                        maxLines = 2,
+                        minLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        if (running == c.id) "执行中…" else ComboPlan.stateText(c, cursors[c.id] ?: 0),
+                        fontSize = TypeScale.caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }

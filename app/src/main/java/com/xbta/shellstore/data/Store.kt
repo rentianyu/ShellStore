@@ -276,6 +276,8 @@ object Store {
         _recent.value = Repo.loadRecent(c)
         _searchHistory.value = Repo.loadSearchHistory(c)
         _execHistory.value = ExecHistoryRepo.load(c)
+        _combos.value = Repo.loadCombos(c)
+        _comboCursors.value = Repo.loadComboCursors(c)
 
         _loaded.value = true
     }
@@ -295,6 +297,106 @@ object Store {
     fun clearRecent() {
         _recent.value = emptyList()
         ctx?.let { Repo.saveRecent(it, emptyList()) }
+    }
+
+    // ---------------- 组合卡片 ----------------
+
+    private val _combos = MutableStateFlow<List<Combo>>(emptyList())
+    val combos: StateFlow<List<Combo>> = _combos.asStateFlow()
+
+    /** 循环类组合的「下一格」游标：comboId -> 索引 */
+    private val _comboCursors = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val comboCursors: StateFlow<Map<String, Int>> = _comboCursors.asStateFlow()
+
+    fun comboById(id: String): Combo? = _combos.value.firstOrNull { it.id == id }
+
+    fun newComboId(): String = "combo-" + UUID.randomUUID().toString().replace("-", "").take(10)
+
+    /** 新建或覆盖一张组合卡片 */
+    fun saveCombo(c: Combo) {
+        val list = _combos.value.toMutableList()
+        val i = list.indexOfFirst { it.id == c.id }
+        if (i >= 0) list[i] = c else list.add(0, c)
+        _combos.value = list
+        ctx?.let { Repo.saveCombos(it, list) }
+    }
+
+    fun deleteCombo(id: String) {
+        val list = _combos.value.filterNot { it.id == id }
+        _combos.value = list
+        val cur = _comboCursors.value.filterKeys { it != id }
+        _comboCursors.value = cur
+        ctx?.let {
+            Repo.saveCombos(it, list)
+            Repo.saveComboCursors(it, cur)
+        }
+    }
+
+    fun comboCursor(id: String): Int = _comboCursors.value[id] ?: 0
+
+    private fun setComboCursor(id: String, index: Int) {
+        val m = _comboCursors.value.toMutableMap()
+        m[id] = index
+        _comboCursors.value = m
+        ctx?.let { Repo.saveComboCursors(it, m) }
+    }
+
+    /** 把组合导出成可直接跑的 shell（引用条目会解析成命令原文） */
+    fun comboShell(id: String): String {
+        val combo = comboById(id) ?: return ""
+        return ComboPlan.toShell(combo, comboCursor(id)) { step ->
+            val e = entryById(step.ref)
+            if (e == null) "# 条目 ${step.ref} 已失效"
+            else CommandRenderer.primaryText(e, e.params.associate { it.key to it.default }, -1)
+        }
+    }
+
+    /**
+     * 在后台执行一张组合卡片；[onDone] 回主线程。
+     * 执行完推进游标并把结果写回卡片（执行次数、上次结果），卡片列表会立刻刷新。
+     */
+    fun runCombo(id: String, onDone: (ComboRunner.Report) -> Unit = {}) {
+        val c = ctx ?: return
+        if (comboById(id) == null) {
+            onDone(ComboRunner.Report(false, "卡片不存在", "卡片不存在", emptyList(), 0))
+            return
+        }
+        bg.launch {
+            val report = execCombo(c, id)
+            withContext(Dispatchers.Main) { onDone(report) }
+        }
+    }
+
+    /** 同步执行（小部件广播这类没有协程窗口的场景）。调用方必须在 IO 线程。 */
+    fun runComboBlocking(id: String): ComboRunner.Report {
+        val c = ctx ?: return ComboRunner.Report(false, "未初始化", "未初始化", emptyList(), 0)
+        return execCombo(c, id)
+    }
+
+    /** 真正跑一次并把结果、次数、游标写回卡片 */
+    private fun execCombo(c: Context, id: String): ComboRunner.Report {
+        val combo = comboById(id)
+            ?: return ComboRunner.Report(false, "卡片不存在", "卡片不存在", emptyList(), 0)
+        val cursor = comboCursor(id)
+        val report = runCatching { ComboRunner.run(c, combo, cursor) }.getOrElse { e ->
+            ComboRunner.Report(
+                false, "执行异常：" + (e.message ?: e.javaClass.simpleName),
+                android.util.Log.getStackTraceString(e).take(800), emptyList(), cursor
+            )
+        }
+        val updated = combo.copy(
+            runs = combo.runs + 1,
+            lastRunAt = System.currentTimeMillis(),
+            lastOk = report.ok,
+            lastNote = report.steps.lastOrNull()?.let { s ->
+                if (s.ok) s.label.take(40) else (s.label + "：" + s.brief).take(80)
+            } ?: report.toast.take(80)
+        )
+        val list = _combos.value.map { if (it.id == id) updated else it }
+        _combos.value = list
+        Repo.saveCombos(c, list)
+        if (combo.kind.isLoop) setComboCursor(id, report.nextCursor)
+        return report
     }
 
     // ---------------- 执行历史 ----------------
@@ -1280,7 +1382,7 @@ object Store {
      */
     fun exportBackupJson(): String {
         val o = org.json.JSONObject()
-        o.put("schema", "shellstore-backup/v2")
+        o.put("schema", "shellstore-backup/v3")
         o.put("app", "ShellStore")
         o.put("exportedAt", System.currentTimeMillis())
         o.put("favorites", Repo.favToJson(_favs.value))
@@ -1289,6 +1391,13 @@ object Store {
         o.put("sources", org.json.JSONArray().apply {
             _sources.value.forEach { put(it.toJson()) }
         })
+        // 组合卡片：步骤与状态机配置都属于用户数据，必须随备份走
+        runCatching {
+            o.put("combos", org.json.JSONArray(Combo.listToJson(_combos.value)))
+            o.put("comboCursors", org.json.JSONObject().apply {
+                _comboCursors.value.forEach { (k, v) -> put(k, v) }
+            })
+        }
         o.put("recent", org.json.JSONArray().apply {
             _recent.value.forEach {
                 put(org.json.JSONObject().apply { put("id", it.entryId); put("at", it.at) })
@@ -1336,6 +1445,25 @@ object Store {
                 confirmDanger = st.confirmDanger
             )
             Repo.saveSettings(c, _settings.value)
+        }
+
+        // ---- v3：组合卡片（老备份没有这两个字段，直接跳过）----
+        root.optJSONArray("combos")?.let { arr ->
+            val incoming = runCatching { Combo.listFromJson(arr.toString()) }.getOrDefault(emptyList())
+            if (incoming.isNotEmpty()) {
+                val list = if (overwrite) incoming else {
+                    val ids = _combos.value.map { it.id }.toSet()
+                    _combos.value + incoming.filterNot { it.id in ids }
+                }
+                _combos.value = list
+                Repo.saveCombos(c, list)
+            }
+        }
+        root.optJSONObject("comboCursors")?.let { o2 ->
+            val m = _comboCursors.value.toMutableMap()
+            o2.keys().forEach { k -> m[k] = o2.optInt(k, 0) }
+            _comboCursors.value = m
+            Repo.saveComboCursors(c, m)
         }
 
         // ---- v2：订阅源配置 ----

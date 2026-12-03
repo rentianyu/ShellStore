@@ -77,6 +77,7 @@ fun MeScreen(onOpen: (Page) -> Unit) {
     val favs by Store.favs.collectAsState()
     val recent by Store.recent.collectAsState()
     val cats by Store.categories.collectAsState()
+    val combos by Store.combos.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var showUpdate by remember { mutableStateOf(false) }
@@ -173,6 +174,13 @@ fun MeScreen(onOpen: (Page) -> Unit) {
 
             GroupTitle("内容")
             GroupCard {
+                SettingRow(
+                    "⚡", "组合",
+                    if (combos.isEmpty()) "把多条命令拼成开关、序列、条件、等待"
+                    else "${combos.size} 张卡片 · 点一下按编排执行",
+                    onClick = { onOpen(Page.Combos) }
+                )
+                Divider()
                 SettingRow(
                     "▤", "订阅源",
                     "${srcList.count { it.enabled }} 个启用 · 共 ${srcList.size} 个",

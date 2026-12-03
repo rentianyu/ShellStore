@@ -15,6 +15,7 @@ import com.xbta.shellstore.core.CommandRenderer
 import com.xbta.shellstore.core.Entry
 import com.xbta.shellstore.core.EntryType
 import com.xbta.shellstore.core.WebFetch
+import com.xbta.shellstore.core.ComboPlan
 import com.xbta.shellstore.data.Store
 import com.xbta.shellstore.data.WidgetResults
 import com.xbta.shellstore.ui.EntryRunner
@@ -194,16 +195,22 @@ object ShellWidgets {
         markRunning(app, id)
         Thread {
             try {
-                // 纯网址卡片：点击不是打开浏览器，而是抓回来按类型渲染（图片/HTML/Markdown/JSON/纯文本）
-                val s = Store.settings.value
-                val url = if (s.widgetShowResult && s.widgetFetchUrl) webUrlOf(Store.entryById(entryId)) else null
-                if (url != null) {
-                    runUrl(app, id, entryId, url)
+                if (entryId.startsWith("combo-")) {
+                    // 组合卡片：按类型跑完整编排（开关推进一格 / 序列跑全步）
+                    val r = Store.runComboBlocking(entryId)
+                    reportResult(app, id, entryId, r.detail.ifBlank { r.toast })
                 } else {
-                    val out = EntryRunner.runOutcome(
-                        app, entryId, "", emptyMap(), timeoutSec = WIDGET_TIMEOUT_SEC
-                    )
-                    reportResult(app, id, entryId, out.output.ifBlank { out.toast })
+                    // 纯网址卡片：点击不是打开浏览器，而是抓回来按类型渲染
+                    val s = Store.settings.value
+                    val url = if (s.widgetShowResult && s.widgetFetchUrl) webUrlOf(Store.entryById(entryId)) else null
+                    if (url != null) {
+                        runUrl(app, id, entryId, url)
+                    } else {
+                        val out = EntryRunner.runOutcome(
+                            app, entryId, "", emptyMap(), timeoutSec = WIDGET_TIMEOUT_SEC
+                        )
+                        reportResult(app, id, entryId, out.output.ifBlank { out.toast })
+                    }
                 }
             } catch (e: Throwable) {
                 runCatching {
@@ -278,6 +285,8 @@ object ShellWidgets {
         val entryId = settings.widgetEntries[id.toString()].orEmpty()
         // 用 entryById：本地自建条目只存在收藏里，不在 Store.entries 里
         val entry = if (entryId.isBlank()) null else Store.entryById(entryId)
+        // 组合卡片：没有 Entry，标题与状态直接从 Combo 取
+        val combo = if (entryId.isBlank()) null else Store.comboById(entryId)
 
         // ---- 结果：网址卡片抓到图片时显示图片，否则显示文本（先取出来：字号要按行数自适应）----
         val resText = if (settings.widgetShowResult && entry != null) WidgetResults.text(ctx, id) else null
@@ -315,7 +324,7 @@ object ShellWidgets {
 
         // ---- 内容：只显示执行结果；没执行过 / 未绑定才给提示 ----
         when {
-            entry == null -> {
+            entry == null && combo == null -> {
                 views.setTextViewText(
                     R.id.widget_cmd,
                     if (entryId.isBlank()) "点这里选择命令" else "命令已失效，点这里重新选择"
@@ -341,12 +350,28 @@ object ShellWidgets {
                 views.setViewVisibility(R.id.widget_hint, View.GONE)
             }
 
+            combo != null -> {
+                // 组合还没跑过：显示标题 + 当前处于哪一格
+                val state = runCatching { ComboPlan.stateText(combo, Store.comboCursor(combo.id)) }
+                    .getOrDefault("")
+                views.setTextViewText(R.id.widget_cmd, combo.title + "\n" + state)
+                views.setTextColor(R.id.widget_cmd, COLOR_PREVIEW)
+                views.setTextViewText(R.id.widget_hint, "点击执行")
+                views.setViewVisibility(R.id.widget_hint, if (tiny) View.GONE else View.VISIBLE)
+            }
+
             else -> {
-                // 还没执行过：显示命令预览，让人先看清要跑什么
-                val cmd = runCatching {
-                    CommandRenderer.primaryText(entry, entry.params.associate { it.key to it.default }, -1)
-                }.getOrElse { entry.body }
-                views.setTextViewText(R.id.widget_cmd, cmd.trim())
+                // 还没执行过：显示命令预览，让人先看清要跑什么。
+                // 注意：上面第一个分支是复合条件，Kotlin 不会在此处把 entry 智能转换成非空，必须显式判空。
+                val e = entry
+                if (e == null) {
+                    views.setTextViewText(R.id.widget_cmd, "命令已失效，点这里重新选择")
+                } else {
+                    val cmd = runCatching {
+                        CommandRenderer.primaryText(e, e.params.associate { it.key to it.default }, -1)
+                    }.getOrElse { e.body }
+                    views.setTextViewText(R.id.widget_cmd, cmd.trim())
+                }
                 views.setTextColor(R.id.widget_cmd, COLOR_PREVIEW)
                 views.setTextViewText(R.id.widget_hint, "点击执行")
                 views.setViewVisibility(R.id.widget_hint, if (tiny) View.GONE else View.VISIBLE)
@@ -363,7 +388,7 @@ object ShellWidgets {
 
     private fun clickIntent(ctx: Context, id: Int, entryId: String): PendingIntent {
         // 已绑定且条目还在 → 纯后台执行，不启动任何界面
-        if (entryId.isNotBlank() && Store.entryById(entryId) != null) {
+        if (entryId.isNotBlank() && (Store.entryById(entryId) != null || Store.comboById(entryId) != null)) {
             val run = Intent(ctx, ShellWidgetProvider::class.java).apply {
                 action = ACTION_RUN
                 putExtra(EXTRA_WIDGET_ID, id)

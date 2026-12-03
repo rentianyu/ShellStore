@@ -704,4 +704,43 @@ object Repo {
             sourceId = o.optString("sourceId")
         )
     }
+
+    // -- 组合卡片 --
+    fun loadCombos(ctx: Context): List<Combo> = try {
+        val f = file(ctx, "combos.json")
+        if (f.exists()) Combo.listFromJson(f.readText()) else emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    fun saveCombos(ctx: Context, list: List<Combo>) {
+        runCatching {
+            val tmp = file(ctx, "combos.json.tmp")
+            tmp.writeText(Combo.listToJson(list))
+            val dst = file(ctx, "combos.json")
+            if (dst.exists()) dst.delete()
+            tmp.renameTo(dst)
+        }
+    }
+
+    /** 循环类组合「下一格」游标：comboId -> 索引 */
+    fun loadComboCursors(ctx: Context): Map<String, Int> = try {
+        val f = file(ctx, "combo-state.json")
+        if (!f.exists()) emptyMap() else {
+            val o = JSONObject(f.readText())
+            val m = HashMap<String, Int>()
+            o.keys().forEach { k -> m[k] = o.optInt(k, 0) }
+            m
+        }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    fun saveComboCursors(ctx: Context, m: Map<String, Int>) {
+        runCatching {
+            val o = JSONObject()
+            m.forEach { (k, v) -> o.put(k, v) }
+            file(ctx, "combo-state.json").writeText(o.toString())
+        }
+    }
 }

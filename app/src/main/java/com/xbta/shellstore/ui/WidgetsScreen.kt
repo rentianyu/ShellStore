@@ -156,6 +156,9 @@ fun WidgetsScreen(onBack: () -> Unit) {
                         val entry = remember(entryId, entries, favs) {
                             if (entryId.isBlank()) null else Store.entryById(entryId)
                         }
+                        val combo = remember(entryId) {
+                            if (entryId.isBlank()) null else Store.comboById(entryId)
+                        }
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -175,6 +178,7 @@ fun WidgetsScreen(onBack: () -> Unit) {
                             Text(
                                 when {
                                     entryId.isBlank() -> "未指定命令"
+                                    combo != null -> combo.title + "（组合）"
                                     entry == null -> "命令已失效（源里删了或换了源）"
                                     else -> entry.title
                                 },

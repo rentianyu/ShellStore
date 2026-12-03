@@ -94,6 +94,10 @@ sealed interface Page {
     /** 功能总览：一页看完 App 能做什么 */
     data object Features : Page
     data class Legal(val kind: String) : Page
+    /** 组合（多步骤复合卡片）列表 */
+    data object Combos : Page
+    /** 组合编辑器：comboId 为空 = 新建 */
+    data class ComboEditor(val comboId: String? = null) : Page
     /** entryId 为空 = 新建；folderId 决定新条目落在哪个文件夹；draft 用于粘贴导入时预填 */
     data class Editor(
         val entryId: String? = null,
@@ -243,6 +247,8 @@ private fun Root() {
         "history" -> 2 to listOf(Page.History)
         "vars" -> 2 to listOf(Page.Settings, Page.Vars)
         "widgets" -> 2 to listOf(Page.Widgets)
+        "combos" -> 2 to listOf(Page.Combos)
+        "combo" -> c.id()?.let { 2 to listOf(Page.Combos, Page.ComboEditor(it)) } ?: (2 to listOf(Page.Combos))
         "sources" -> 2 to listOf(Page.Sources)
         "backup" -> 2 to listOf(Page.Backup)
         "cloud" -> 2 to listOf(Page.Cloud)
@@ -419,6 +425,8 @@ private fun Root() {
                     is Page.Settings -> SettingsScreen(onBack = ::pop, onOpen = ::push)
                     is Page.Appearance -> AppearanceScreen(onBack = ::pop)
                     is Page.RunProfiles -> RunProfilesScreen(onBack = ::pop)
+                    is Page.Combos -> CombosScreen(onBack = ::pop, onOpen = ::push)
+                    is Page.ComboEditor -> ComboEditorScreen(p.comboId, onBack = ::pop, onSaved = ::pop)
                     is Page.History -> HistoryScreen(onBack = ::pop, onOpenEntry = { push(Page.Detail(it)) })
                     is Page.Vars -> VarsScreen(onBack = ::pop)
                     is Page.Widgets -> WidgetsScreen(onBack = ::pop)

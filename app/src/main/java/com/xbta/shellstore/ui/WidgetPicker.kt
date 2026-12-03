@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xbta.shellstore.core.CommandRenderer
+import com.xbta.shellstore.core.ComboPlan
 import com.xbta.shellstore.data.Store
 import com.xbta.shellstore.ui.theme.Radius
 import com.xbta.shellstore.ui.theme.Space
@@ -29,6 +30,7 @@ fun WidgetPickerScreen(
     onBack: () -> Unit
 ) {
     val entries by Store.entries.collectAsState()
+    val combos by Store.combos.collectAsState()
     val favs by Store.favs.collectAsState()
     var query by remember { mutableStateOf("") }
 
@@ -68,6 +70,49 @@ fun WidgetPickerScreen(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = Space.page, end = Space.page, top = 4.dp, bottom = 20.dp)
         ) {
+            if (combos.isNotEmpty()) {
+                item {
+                    Text(
+                        "组合卡片 · 点一下按编排执行",
+                        fontSize = TypeScale.caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+                    )
+                }
+                items(
+                    combos.filter { query.isBlank() || it.title.contains(query, true) },
+                    key = { it.id }
+                ) { c ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                            .clip(RoundedCornerShape(Radius.md))
+                            .clickable { onPick(c.id) }
+                            .padding(horizontal = Space.md, vertical = 10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                c.title,
+                                fontSize = TypeScale.small,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(c.kind.label, fontSize = TypeScale.caption, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            ComboPlan.summary(c),
+                            fontSize = TypeScale.caption,
+                            color = MaterialTheme.colorScheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                item { Spacer(Modifier.height(8.dp)) }
+            }
             items(shown, key = { it.id }) { e ->
                 Column(
                     Modifier

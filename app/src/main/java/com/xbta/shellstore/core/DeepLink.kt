@@ -55,6 +55,8 @@ object DeepLink {
         Spec("history", "shellstore://history", "执行历史", "导航"),
         Spec("vars", "shellstore://vars", "全局变量（命令里用 {{名字}} 引用）", "导航"),
         Spec("widgets", "shellstore://widgets", "桌面小部件管理", "导航"),
+        Spec("combos", "shellstore://combos", "组合卡片列表（开关 / 轮转 / 序列 / 条件 / 等待 / 重试）", "导航"),
+        Spec("combo", "shellstore://combo?id=combo-abc123", "编辑某张组合卡片", "导航", needsId = true),
         Spec("sources", "shellstore://sources", "订阅源管理", "导航"),
         Spec("backup", "shellstore://backup", "备份与恢复", "导航"),
         Spec("cloud", "shellstore://cloud", "云备份配置", "导航"),
@@ -66,6 +68,7 @@ object DeepLink {
         Spec("legal", "shellstore://legal?kind=privacy", "用户协议 / 隐私政策（kind=user|privacy|summary）", "导航"),
 
         // ---------- 动作 ----------
+        Spec("runcombo", "shellstore://runcombo/combo-abc123", "执行一张组合卡片（开关推进一格 / 序列跑全步）", "动作", danger = true, needsId = true),
         Spec("run", "shellstore://run/abc123", "直接执行条目（id 写路径尾，短写法 r/abc123 同义）；多余参数当参数值（&k=v）", "动作", danger = true, needsId = true),
         Spec("copy", "shellstore://copy?id=abc123&shell=1", "复制条目（shell=1 复制成命令）", "动作", needsId = true),
         Spec("fav", "shellstore://fav?id=abc123", "收藏 / 取消收藏（toggle）", "动作", needsId = true),
