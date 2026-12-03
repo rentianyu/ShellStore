@@ -51,7 +51,9 @@ fun EntryEditorScreen(
     entryId: String? = null,
     folderId: String? = null,
     draft: Entry? = null,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    /** 从「类型」里跳去新建组合卡片（组合不是条目，走独立编辑器） */
+    onNewCombo: ((String) -> Unit)? = null
 ) {
     val existing = remember(entryId) { entryId?.let { Store.entryById(it) } }
     // draft 只用于预填（粘贴导入），不改变"这是新建"的语义
@@ -59,6 +61,7 @@ fun EntryEditorScreen(
     val isEditing = existing != null
 
     var type by remember { mutableStateOf(seed?.type ?: EntryType.SHELL) }
+    var showComboPick by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf(seed?.title ?: "") }
     var desc by remember { mutableStateOf(seed?.desc ?: "") }
     var body by remember { mutableStateOf(seed?.body ?: "") }
@@ -392,6 +395,9 @@ fun EntryEditorScreen(
                 EntryType.entries.forEach { t ->
                     FilterChip(typeLabel(t), type == t) { type = t }
                 }
+                if (onNewCombo != null) {
+                    FilterChip("组合…", false) { showComboPick = true }
+                }
             }
 
             // ---------- 基本信息 ----------
@@ -671,6 +677,16 @@ fun EntryEditorScreen(
             onDismissRequest = { tip = null },
             text = { Text(msg, fontSize = TypeScale.body) },
             confirmButton = { TextButton(onClick = { tip = null }) { Text("好") } }
+        )
+    }
+
+    if (showComboPick) {
+        ComboKindDialog(
+            onDismiss = { showComboPick = false },
+            onPick = { k ->
+                showComboPick = false
+                onNewCombo?.invoke(k.id)
+            }
         )
     }
 }

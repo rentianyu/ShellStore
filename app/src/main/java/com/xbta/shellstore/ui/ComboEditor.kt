@@ -56,12 +56,15 @@ import com.xbta.shellstore.ui.theme.TypeScale
  *  · 选条目走一个搜索对话框，不跳页面（避免编辑态丢失）
  */
 @Composable
-fun ComboEditorScreen(comboId: String?, onBack: () -> Unit, onSaved: () -> Unit) {
+fun ComboEditorScreen(comboId: String?, kind: String? = null, onBack: () -> Unit, onSaved: () -> Unit) {
     val ctx = LocalContext.current
-    var draft by remember(comboId) {
+    var draft by remember(comboId, kind) {
         mutableStateOf(
             comboId?.let { Store.comboById(it) }
-                ?: ComboPlan.blank(ComboKind.SWITCH, Store.newComboId())
+                ?: ComboPlan.blank(
+                    if (kind.isNullOrBlank()) ComboKind.SWITCH else ComboKind.of(kind),
+                    Store.newComboId()
+                )
         )
     }
     var pickerFor by remember { mutableStateOf<String?>(null) }

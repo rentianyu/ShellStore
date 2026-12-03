@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xbta.shellstore.core.Combo
+import com.xbta.shellstore.core.ComboKind
 import com.xbta.shellstore.core.ComboPlan
 import com.xbta.shellstore.data.Store
 import com.xbta.shellstore.ui.theme.Radius
@@ -279,4 +281,51 @@ private fun copyText(ctx: Context, text: String) {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("ShellStore", text))
     }
+}
+
+/**
+ * 新建组合前先选类型：六种卡片的步骤语义差别大，先定类型再进编辑器，
+ * 比进去发现「步骤数不对」再回头改要顺。
+ */
+@Composable
+fun ComboKindDialog(onDismiss: () -> Unit, onPick: (ComboKind) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("新建哪种组合", fontSize = TypeScale.title) },
+        text = {
+            Column(Modifier.heightIn(max = 440.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(ComboKind.entries.toList()) { k ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Radius.sm))
+                                .clickable { onPick(k) }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                k.glyph,
+                                fontSize = TypeScale.title,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.width(28.dp)
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(k.label, fontSize = TypeScale.small, fontWeight = FontWeight.Medium)
+                                Text(
+                                    k.hint,
+                                    fontSize = TypeScale.caption,
+                                    color = MaterialTheme.colorScheme.outline,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
 }

@@ -61,6 +61,7 @@ private val TAG_COLORS = listOf(
 
 private sealed interface FavDialog {
     data object QuickAdd : FavDialog
+    data object ComboPick : FavDialog
     data class PasteImport(val raw: String) : FavDialog
     data class NewFolder(val parentId: String?) : FavDialog
     data class RenameFolder(val id: String) : FavDialog
@@ -593,6 +594,7 @@ fun FavScreen(onOpen: (Page) -> Unit) {
                         dialog = null
                         onOpen(Page.Editor(null, currentFolder))
                     },
+                    onNewCombo = { dialog = FavDialog.ComboPick },
                     onNewFolder = {
                         input = ""
                         dialog = FavDialog.NewFolder(currentFolder)
@@ -607,6 +609,16 @@ fun FavScreen(onOpen: (Page) -> Unit) {
                             ?.takeIf { it.itemCount > 0 }
                             ?.getItemAt(0)?.text?.toString().orEmpty()
                         dialog = FavDialog.PasteImport(text)
+                    }
+                )
+            }
+
+            is FavDialog.ComboPick -> {
+                ComboKindDialog(
+                    onDismiss = { dialog = null },
+                    onPick = { k ->
+                        dialog = null
+                        onOpen(Page.ComboEditor(null, k.id))
                     }
                 )
             }
@@ -1105,6 +1117,7 @@ private fun AddMenuDialog(
     folderName: String?,
     onDismiss: () -> Unit,
     onNewEntry: () -> Unit,
+    onNewCombo: () -> Unit,
     onNewFolder: () -> Unit,
     onAddSource: () -> Unit,
     onPaste: () -> Unit
@@ -1124,6 +1137,7 @@ private fun AddMenuDialog(
                 }
                 AddMenuGroup("新建")
                 AddMenuItem("新建命令", "命令 / 脚本 / Scheme / Intent", onNewEntry)
+                AddMenuItem("新建组合", "开关 / 轮转 / 序列 / 条件 / 等待 / 重试", onNewCombo)
                 AddMenuItem("新建文件夹", "用来分组存放收藏", onNewFolder)
                 Spacer(Modifier.height(10.dp))
                 AddMenuGroup("导入")

@@ -97,7 +97,7 @@ sealed interface Page {
     /** 组合（多步骤复合卡片）列表 */
     data object Combos : Page
     /** 组合编辑器：comboId 为空 = 新建 */
-    data class ComboEditor(val comboId: String? = null) : Page
+    data class ComboEditor(val comboId: String? = null, val kind: String? = null) : Page
     /** entryId 为空 = 新建；folderId 决定新条目落在哪个文件夹；draft 用于粘贴导入时预填 */
     data class Editor(
         val entryId: String? = null,
@@ -426,7 +426,7 @@ private fun Root() {
                     is Page.Appearance -> AppearanceScreen(onBack = ::pop)
                     is Page.RunProfiles -> RunProfilesScreen(onBack = ::pop)
                     is Page.Combos -> CombosScreen(onBack = ::pop, onOpen = ::push)
-                    is Page.ComboEditor -> ComboEditorScreen(p.comboId, onBack = ::pop, onSaved = ::pop)
+                    is Page.ComboEditor -> ComboEditorScreen(p.comboId, p.kind, onBack = ::pop, onSaved = ::pop)
                     is Page.History -> HistoryScreen(onBack = ::pop, onOpenEntry = { push(Page.Detail(it)) })
                     is Page.Vars -> VarsScreen(onBack = ::pop)
                     is Page.Widgets -> WidgetsScreen(onBack = ::pop)
@@ -440,7 +440,10 @@ private fun Root() {
                     is Page.SchemeHelp -> SchemeHelpScreen(onBack = ::pop)
                     is Page.Features -> FeaturesScreen(onBack = ::pop)
                     is Page.Legal -> LegalScreen(p.kind, onBack = ::pop)
-                    is Page.Editor -> EntryEditorScreen(p.entryId, p.folderId, p.draft, onBack = ::pop)
+                    is Page.Editor -> EntryEditorScreen(
+                        p.entryId, p.folderId, p.draft, onBack = ::pop,
+                        onNewCombo = { kind -> push(Page.ComboEditor(null, kind)) }
+                    )
                 }
             }
             }
