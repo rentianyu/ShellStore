@@ -64,11 +64,10 @@ object Mirrors {
     private fun nodeOf(name: String): Node? = NODES.firstOrNull { it.name == name }
 
     /**
-     * 大文件（APK）下载的线路顺序：按实测吞吐从快到慢排，
-     * 慢的排后面兜底，避免一上来就在 7KB/s 的线路上耗十分钟。
+     * 大文件（APK）下载的线路顺序：按实测吞吐从快到慢排；
+     * p.xbta.cc 放最后——它是自建 Cloudflare Worker，下载会吃免费额度。
      */
     private val APK_ORDER = listOf(
-        "p.xbta.cc",
         "ghfast.top",
         "gh-proxy.com",
         "gh.noki.icu",
@@ -78,7 +77,9 @@ object Mirrors {
         "proxy.vvvv.ee",
         "ghproxy.imciel.com",
         "gh.llkk.cc",
-        "gh.h233.eu.org"
+        "gh.h233.eu.org",
+        // 自建 Worker 放最后：从它下载会消耗 Cloudflare 免费额度，只当其它线路全挂时的兜底
+        "p.xbta.cc"
     )
 
     /** 给 APK 下载用：返回 (线路名, 完整 URL) 列表 */
