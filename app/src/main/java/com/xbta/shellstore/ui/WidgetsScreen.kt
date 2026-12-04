@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -133,6 +134,37 @@ fun WidgetsScreen(onBack: () -> Unit) {
                     Toggle(settings.widgetFetchUrl) { on ->
                         Store.updateSettings(Store.settings.value.copy(widgetFetchUrl = on))
                     }
+                }
+            }
+            Spacer(Modifier.height(Space.sm))
+
+            // 外观：圆角 / 内边距 / 字号缩放，改完立即刷新桌面上所有小部件
+            GroupCard {
+                SegRow(
+                    "圆角",
+                    listOf("0" to 0, "4" to 4, "8" to 8, "12" to 12, "16" to 16, "20" to 20, "24" to 24),
+                    settings.widgetCornerDp
+                ) { v ->
+                    Store.updateSettings(Store.settings.value.copy(widgetCornerDp = v))
+                    ShellWidgetProvider.updateAll(ctx)
+                }
+                Divider()
+                SegRow(
+                    "内边距",
+                    listOf("0" to 0, "4" to 4, "8" to 8, "10" to 10, "14" to 14, "20" to 20),
+                    settings.widgetPaddingDp
+                ) { v ->
+                    Store.updateSettings(Store.settings.value.copy(widgetPaddingDp = v))
+                    ShellWidgetProvider.updateAll(ctx)
+                }
+                Divider()
+                SegRow(
+                    "字号（相对默认）",
+                    listOf("80%" to 80, "90%" to 90, "100%" to 100, "110%" to 110, "125%" to 125, "140%" to 140),
+                    (settings.widgetFontScale * 100).toInt()
+                ) { v ->
+                    Store.updateSettings(Store.settings.value.copy(widgetFontScale = v / 100f))
+                    ShellWidgetProvider.updateAll(ctx)
                 }
             }
             Spacer(Modifier.height(Space.sm))
@@ -271,5 +303,44 @@ fun WidgetsScreen(onBack: () -> Unit) {
                 }) { Text("清空结果", color = MaterialTheme.colorScheme.outline) }
             }
         )
+    }
+}
+
+/** 一行「标题 + 若干段选」，用于小部件外观这种少数几档的设置 */
+@Composable
+private fun SegRow(
+    label: String,
+    options: List<Pair<String, Int>>,
+    current: Int,
+    onPick: (Int) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = 10.dp)) {
+        Text(label, fontSize = TypeScale.small, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { (text, value) ->
+                val on = value == current
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .background(
+                            if (on) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        .clickable { onPick(value) }
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text,
+                        fontSize = TypeScale.caption,
+                        maxLines = 1,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }

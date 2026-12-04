@@ -346,6 +346,12 @@ object ShellWidgets {
         // 组合卡片：没有 Entry，标题与状态直接从 Combo 取
         val combo = if (entryId.isBlank()) null else Store.comboById(entryId)
 
+        // ---- 外观（App 里「桌面小部件 › 外观」可调）：圆角背景 / 内边距 / 字号缩放 ----
+        views.setInt(R.id.widget_root, "setBackgroundResource", bgRes(settings.widgetCornerDp))
+        val padPx = dpOf(ctx, settings.widgetPaddingDp)
+        views.setViewPadding(R.id.widget_root, padPx, padPx, padPx, padPx)
+        val fontScale = settings.widgetFontScale.coerceIn(0.7f, 1.6f)
+
         // ---- 结果：网址卡片抓到图片时显示图片，否则显示文本（先取出来：字号要按行数自适应）----
         val resText = if (settings.widgetShowResult && (entry != null || combo != null))
             WidgetResults.text(ctx, id) else null
@@ -381,7 +387,7 @@ object ShellWidgets {
             lineCount <= 70 -> 8.5f
             else -> 7.5f
         }
-        val bodySp = if (tiny) widthSp else minOf(widthSp, lenSp)
+        val bodySp = (if (tiny) widthSp else minOf(widthSp, lenSp)) * fontScale
         views.setTextViewTextSize(R.id.widget_cmd, TypedValue.COMPLEX_UNIT_SP, bodySp)
         views.setViewVisibility(R.id.widget_img, View.GONE)
         views.setViewVisibility(R.id.widget_scroll, View.GONE)
@@ -472,6 +478,28 @@ object ShellWidgets {
         views.setPendingIntentTemplate(R.id.widget_scroll, click)
         return views
     }
+
+    /** 圆角档位对应的背景 drawable（0/4/8/12/16/20/24dp） */
+    private val BG_LIGHT = intArrayOf(
+        R.drawable.widget_bg_r0, R.drawable.widget_bg_r4, R.drawable.widget_bg_r8,
+        R.drawable.widget_bg_r12, R.drawable.widget_bg_r16, R.drawable.widget_bg_r20,
+        R.drawable.widget_bg_r24
+    )
+
+    private fun bgRes(cornerDp: Int): Int = BG_LIGHT[
+        when {
+            cornerDp <= 2 -> 0
+            cornerDp <= 6 -> 1
+            cornerDp <= 10 -> 2
+            cornerDp <= 14 -> 3
+            cornerDp <= 18 -> 4
+            cornerDp <= 22 -> 5
+            else -> 6
+        }
+    ]
+
+    private fun dpOf(ctx: Context, dp: Int): Int =
+        (dp * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(0)
 
     private val COLOR_BODY = 0xFF1B1B1F.toInt()
     private val COLOR_PREVIEW = 0xFF6B6B72.toInt()

@@ -119,7 +119,12 @@ data class AppSettings(
      * 网址卡片点击小部件时：true=抓取内容并在格子里渲染（HTML 提正文 / Markdown 去标记 /
      * JSON 美化 / 图片直接显示）；false=直接打开浏览器。
      */
-    val widgetFetchUrl: Boolean = true
+    val widgetFetchUrl: Boolean = true,
+
+    /** 小部件外观：圆角（0/4/8/12/16/20/24dp）、内边距（dp）、字号缩放（0.8~1.4） */
+    val widgetCornerDp: Int = 20,
+    val widgetPaddingDp: Int = 10,
+    val widgetFontScale: Float = 1f
 ) {
     /** 实际生效的字号倍率（只放大 sp） */
     val fontScale: Float get() = FONT_SCALES[fontLevel.coerceIn(0, FONT_SCALES.lastIndex)]
@@ -192,6 +197,9 @@ data class AppSettings(
         put("widgetEntries", JSONObject().apply { widgetEntries.forEach { (k, v) -> put(k, v) } })
         put("widgetShowResult", widgetShowResult)
         put("widgetFetchUrl", widgetFetchUrl)
+        put("widgetCornerDp", widgetCornerDp)
+        put("widgetPaddingDp", widgetPaddingDp)
+        put("widgetFontScale", widgetFontScale.toDouble())
     }
 
     companion object {
@@ -276,6 +284,9 @@ data class AppSettings(
                 }.orEmpty(),
                 widgetShowResult = o.optBoolean("widgetShowResult", true),
                 widgetFetchUrl = o.optBoolean("widgetFetchUrl", true),
+                widgetCornerDp = o.optInt("widgetCornerDp", 20),
+                widgetPaddingDp = o.optInt("widgetPaddingDp", 10),
+                widgetFontScale = o.optDouble("widgetFontScale", 1.0).toFloat(),
                 perEntryRun = o.optJSONObject("perEntryRun")?.let { jo ->
                     jo.keys().asSequence().associate { k ->
                         val a = jo.optJSONArray(k)

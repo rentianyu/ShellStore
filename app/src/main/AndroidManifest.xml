@@ -52,7 +52,7 @@
              所有尺寸共用同一套显示/点击逻辑，绑定与结果按 widgetId 存，换尺寸不用重新绑。 -->
         <receiver
             android:name=".ShellWidget_1x1"
-            android:label="Shell 商店 1×1"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -64,7 +64,7 @@
 
         <receiver
             android:name=".ShellWidget_1x2"
-            android:label="Shell 商店 1×2"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -76,7 +76,7 @@
 
         <receiver
             android:name=".ShellWidget_1x3"
-            android:label="Shell 商店 1×3"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -88,7 +88,7 @@
 
         <receiver
             android:name=".ShellWidget_1x4"
-            android:label="Shell 商店 1×4"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -100,7 +100,7 @@
 
         <receiver
             android:name=".ShellWidget_1x5"
-            android:label="Shell 商店 1×5"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -112,7 +112,7 @@
 
         <receiver
             android:name=".ShellWidget_1x6"
-            android:label="Shell 商店 1×6"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -124,7 +124,7 @@
 
         <receiver
             android:name=".ShellWidget_1x7"
-            android:label="Shell 商店 1×7"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -136,7 +136,7 @@
 
         <receiver
             android:name=".ShellWidgetSmall"
-            android:label="Shell 商店 2×1"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -148,7 +148,7 @@
 
         <receiver
             android:name=".ShellWidgetProvider"
-            android:label="Shell 商店 2×2"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -160,7 +160,7 @@
 
         <receiver
             android:name=".ShellWidget_2x3"
-            android:label="Shell 商店 2×3"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -172,7 +172,7 @@
 
         <receiver
             android:name=".ShellWidget_2x4"
-            android:label="Shell 商店 2×4"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -184,7 +184,7 @@
 
         <receiver
             android:name=".ShellWidget_2x5"
-            android:label="Shell 商店 2×5"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -196,7 +196,7 @@
 
         <receiver
             android:name=".ShellWidget_2x6"
-            android:label="Shell 商店 2×6"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -208,7 +208,7 @@
 
         <receiver
             android:name=".ShellWidget_2x7"
-            android:label="Shell 商店 2×7"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -220,7 +220,7 @@
 
         <receiver
             android:name=".ShellWidget_3x1"
-            android:label="Shell 商店 3×1"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -232,7 +232,7 @@
 
         <receiver
             android:name=".ShellWidget_3x2"
-            android:label="Shell 商店 3×2"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -244,7 +244,7 @@
 
         <receiver
             android:name=".ShellWidget_3x3"
-            android:label="Shell 商店 3×3"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -256,7 +256,7 @@
 
         <receiver
             android:name=".ShellWidget_3x4"
-            android:label="Shell 商店 3×4"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -268,7 +268,7 @@
 
         <receiver
             android:name=".ShellWidget_3x5"
-            android:label="Shell 商店 3×5"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -280,7 +280,7 @@
 
         <receiver
             android:name=".ShellWidget_3x6"
-            android:label="Shell 商店 3×6"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -292,7 +292,7 @@
 
         <receiver
             android:name=".ShellWidget_3x7"
-            android:label="Shell 商店 3×7"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -304,7 +304,7 @@
 
         <receiver
             android:name=".ShellWidget_4x1"
-            android:label="Shell 商店 4×1"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -316,7 +316,7 @@
 
         <receiver
             android:name=".ShellWidgetWide"
-            android:label="Shell 商店 4×2"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -328,7 +328,7 @@
 
         <receiver
             android:name=".ShellWidget_4x3"
-            android:label="Shell 商店 4×3"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -340,7 +340,7 @@
 
         <receiver
             android:name=".ShellWidgetLarge"
-            android:label="Shell 商店 4×4"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -352,7 +352,7 @@
 
         <receiver
             android:name=".ShellWidget_4x5"
-            android:label="Shell 商店 4×5"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -364,7 +364,7 @@
 
         <receiver
             android:name=".ShellWidget_4x6"
-            android:label="Shell 商店 4×6"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -376,7 +376,7 @@
 
         <receiver
             android:name=".ShellWidget_4x7"
-            android:label="Shell 商店 4×7"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -388,7 +388,7 @@
 
         <receiver
             android:name=".ShellWidget_5x1"
-            android:label="Shell 商店 5×1"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -400,7 +400,7 @@
 
         <receiver
             android:name=".ShellWidget_5x2"
-            android:label="Shell 商店 5×2"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -412,7 +412,7 @@
 
         <receiver
             android:name=".ShellWidget_5x3"
-            android:label="Shell 商店 5×3"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -424,7 +424,7 @@
 
         <receiver
             android:name=".ShellWidget_5x4"
-            android:label="Shell 商店 5×4"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -436,7 +436,7 @@
 
         <receiver
             android:name=".ShellWidget_5x5"
-            android:label="Shell 商店 5×5"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -448,7 +448,7 @@
 
         <receiver
             android:name=".ShellWidget_5x6"
-            android:label="Shell 商店 5×6"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -460,7 +460,7 @@
 
         <receiver
             android:name=".ShellWidget_5x7"
-            android:label="Shell 商店 5×7"
+            android:label="&#8203;"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
