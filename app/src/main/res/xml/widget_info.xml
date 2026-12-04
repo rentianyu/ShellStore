@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 2×2：5×7 网格内的一种尺寸。minResize 放到 1 格，用户还能自由拉伸 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="Shell 商店 2×2 尺寸（旧组件名），双击刷新"
+    android:description="@string/widget_desc_2x2_legacy"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:minResizeWidth="40dp"
