@@ -129,8 +129,11 @@ object ShellWidgets {
     /**
      * 双击判定的时间窗。RemoteViews 没有双击事件（只有 onClick），
      * 只能靠两次广播的间隔自己数：第一次只记时间、什么都不做，窗口内的第二次才执行。
+     *
+     * 单击没有任何功能，所以窗口放宽没有误触代价 —— 两次无意点击也会当成「想刷新」，
+     * 正是用户要的效果。1 秒覆盖绝大多数手动双击节奏。
      */
-    private const val DOUBLE_TAP_MS = 420L
+    private const val DOUBLE_TAP_MS = 1000L
 
     /** widgetId → 上一次点击的时刻（elapsedRealtime）。单击不留任何痕迹，只记最近一次 */
     private val lastTap = java.util.concurrent.ConcurrentHashMap<Int, Long>()
@@ -215,20 +218,9 @@ object ShellWidgets {
         ids(ctx).forEach { update(ctx, it) }
     }
 
-    /** 执行中先把格子改成「执行中…」，点完立刻有反馈 */
-    private fun markRunning(ctx: Context, id: Int) {
-        runCatching {
-            val v = build(ctx, id)
-            v.setTextViewText(R.id.widget_cmd, "执行中…")
-            v.setTextViewTextSize(R.id.widget_cmd, TypedValue.COMPLEX_UNIT_SP, 13f)
-            v.setTextViewText(R.id.widget_hint, "")
-            v.setViewVisibility(R.id.widget_hint, View.GONE)
-            AppWidgetManager.getInstance(ctx).updateAppWidget(id, v)
-        }
-    }
-
     /**
-     * 点击小部件后的后台执行：不弹界面、不打开 App，跑完把输出写回这一格。
+     * 双击小部件后的后台执行：不弹界面、不打开 App、也不改当前显示，
+     * 后台跑完才把输出一次性替换上去。
      *
      * @param pr goAsync 拿到的 PendingResult，跑完必须 finish，否则系统会一直等这条广播
      */
@@ -255,7 +247,7 @@ object ShellWidgets {
             release()
             return
         }
-        markRunning(app, id)
+        // 不刷新 UI：格子保持当前内容不动，跑完再一次性替换（凯哥 2026-12-04 要求）
         Thread {
             try {
                 if (entryId.startsWith("combo-")) {
