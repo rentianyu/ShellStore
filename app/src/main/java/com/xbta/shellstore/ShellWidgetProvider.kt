@@ -219,8 +219,22 @@ object ShellWidgets {
     }
 
     /**
-     * 双击小部件后的后台执行：不弹界面、不打开 App、也不改当前显示，
-     * 后台跑完才把输出一次性替换上去。
+     * 双击已触发：只在底部小字提示「正在执行…」，主内容一个字都不动
+     * （跑完 reportResult → update → build，hint 自然回到隐藏）。
+     */
+    private fun markRunning(ctx: Context, id: Int) {
+        runCatching {
+            val v = build(ctx, id)
+            v.setTextViewText(R.id.widget_hint, "正在执行…")
+            v.setTextColor(R.id.widget_hint, COLOR_PREVIEW)
+            v.setViewVisibility(R.id.widget_hint, View.VISIBLE)
+            AppWidgetManager.getInstance(ctx).updateAppWidget(id, v)
+        }
+    }
+
+    /**
+     * 双击小部件后的后台执行：不弹界面、不打开 App、主内容也不动，
+     * 只在底部小字提示正在执行，跑完才把输出一次性替换上去。
      *
      * @param pr goAsync 拿到的 PendingResult，跑完必须 finish，否则系统会一直等这条广播
      */
@@ -247,7 +261,8 @@ object ShellWidgets {
             release()
             return
         }
-        // 不刷新 UI：格子保持当前内容不动，跑完再一次性替换（凯哥 2026-12-04 要求）
+        // 主内容保持不动，只点亮底部小字（凯哥 2026-12-04）
+        markRunning(app, id)
         Thread {
             try {
                 if (entryId.startsWith("combo-")) {
@@ -398,7 +413,6 @@ object ShellWidgets {
                 }
                 @Suppress("DEPRECATION")
                 views.setRemoteAdapter(R.id.widget_scroll, si)
-                views.setPendingIntentTemplate(R.id.widget_scroll, clickIntent(ctx, id, entryId))
                 AppWidgetManager.getInstance(ctx)
                     .notifyAppWidgetViewDataChanged(id, R.id.widget_scroll)
                 views.setViewVisibility(R.id.widget_hint, View.GONE)
@@ -448,7 +462,14 @@ object ShellWidgets {
             }
         }
 
-        views.setOnClickPendingIntent(R.id.widget_root, clickIntent(ctx, id, entryId))
+        // 点击区域铺满整格：root / 文字 / 图片 / 小字都挂同一个 PendingIntent，
+        // 免得「只有某一块区域点得动」；长图容器用 template（ListView 不支持 onClick）。
+        val click = clickIntent(ctx, id, entryId)
+        views.setOnClickPendingIntent(R.id.widget_root, click)
+        views.setOnClickPendingIntent(R.id.widget_cmd, click)
+        views.setOnClickPendingIntent(R.id.widget_img, click)
+        views.setOnClickPendingIntent(R.id.widget_hint, click)
+        views.setPendingIntentTemplate(R.id.widget_scroll, click)
         return views
     }
 
