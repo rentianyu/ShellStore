@@ -3,63 +3,82 @@
     小部件内容：只显示命令/网址的结果，整格都让给结果。
     注意：RemoteViews 只支持有限的 View 集合（TextView / ImageView / LinearLayout / FrameLayout / ViewFlipper …），
     **ScrollView 不在白名单里**，放进 widget 布局会导致桌面显示「载入窗口小部件时出现问题」。
-    所以这里只用 LinearLayout + TextView + ImageView：文本超出格子高度时由高度裁切，
-    字号在 build() 里按内容行数自动缩小以尽量多显示；要看全文去 App 的「桌面小部件」页。
-    抓到图片（网址卡片返回 image/*）时隐藏文本、显示 ImageView。
+
+    结构（2.38 起）：
+      FrameLayout(root)                     ← 点击 + 承载
+        ├ ImageView(widget_bg_full)         ← 圆角背景（用 setImageViewResource 切档，避免 setBackgroundResource 反射在 Android 12+ 被拒）
+        └ LinearLayout(widget_content)      ← 内容区，padding 10dp 是基础内边距
+            ├ TextView(widget_cmd)          ← 结果文本
+            ├ ImageView(widget_img)         ← 缩略图
+            ├ ListView(widget_scroll)       ← 长图分段（唯一能滑动的白名单容器）
+            └ TextView(widget_hint)         ← 底部小字（双击刷新 / 正在执行）
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="10dp"
-    android:background="@drawable/widget_bg">
-
-    <TextView
-        android:id="@+id/widget_cmd"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="top|start"
-        android:lineSpacingExtra="1dp"
-        android:textColor="#1B1B1F"
-        android:textSize="11sp"
-        android:fontFamily="monospace"
-        android:text="" />
+    android:layout_height="match_parent">
 
     <ImageView
-        android:id="@+id/widget_img"
+        android:id="@+id/widget_bg_full"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:adjustViewBounds="true"
-        android:scaleType="fitCenter"
-        android:visibility="gone"
-        android:contentDescription="@string/app_name" />
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg_r20"
+        android:contentDescription="@null" />
 
-    <!-- 长图：RemoteViews 里唯一支持上下滑动的白名单容器。
-         文本/缩略图模式隐藏它，图片按列宽切段后由 WidgetImageService 逐行提供。 -->
-    <ListView
-        android:id="@+id/widget_scroll"
+    <LinearLayout
+        android:id="@+id/widget_content"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:divider="@android:color/transparent"
-        android:dividerHeight="0dp"
-        android:scrollbars="vertical"
-        android:background="@android:color/transparent"
-        android:cacheColorHint="@android:color/transparent"
-        android:visibility="gone"
-        android:contentDescription="@string/app_name" />
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="10dp">
 
-    <TextView
-        android:id="@+id/widget_hint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textColor="#2F6FEB"
-        android:textSize="10sp"
-        android:text="点击执行" />
-</LinearLayout>
+        <TextView
+            android:id="@+id/widget_cmd"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="top|start"
+            android:lineSpacingExtra="1dp"
+            android:textColor="#1B1B1F"
+            android:textSize="11sp"
+            android:fontFamily="monospace"
+            android:text="" />
+
+        <ImageView
+            android:id="@+id/widget_img"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:adjustViewBounds="true"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            android:contentDescription="@string/app_name" />
+
+        <!-- 长图：RemoteViews 里唯一支持上下滑动的白名单容器。
+             文本/缩略图模式隐藏它，图片按列宽切段后由 WidgetImageService 逐行提供。 -->
+        <ListView
+            android:id="@+id/widget_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="0dp"
+            android:scrollbars="vertical"
+            android:background="@android:color/transparent"
+            android:cacheColorHint="@android:color/transparent"
+            android:visibility="gone"
+            android:contentDescription="@string/app_name" />
+
+        <TextView
+            android:id="@+id/widget_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="#2F6FEB"
+            android:textSize="10sp"
+            android:text="双击刷新" />
+    </LinearLayout>
+</FrameLayout>

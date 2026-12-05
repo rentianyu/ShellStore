@@ -346,10 +346,8 @@ object ShellWidgets {
         // 组合卡片：没有 Entry，标题与状态直接从 Combo 取
         val combo = if (entryId.isBlank()) null else Store.comboById(entryId)
 
-        // ---- 外观（App 里「桌面小部件 › 外观」可调）：圆角背景 / 内边距 / 字号缩放 ----
-        views.setInt(R.id.widget_root, "setBackgroundResource", bgRes(settings.widgetCornerDp))
-        val padPx = dpOf(ctx, settings.widgetPaddingDp)
-        views.setViewPadding(R.id.widget_root, padPx, padPx, padPx, padPx)
+        // 字号缩放（setTextViewTextSize 是官方 API，随时可用）；圆角背景与内边距放到最后设置，
+        // 见 build() 末尾的说明 —— 装饰性动作绝不能挡住内容。
         val fontScale = settings.widgetFontScale.coerceIn(0.7f, 1.6f)
 
         // ---- 结果：网址卡片抓到图片时显示图片，否则显示文本（先取出来：字号要按行数自适应）----
@@ -472,10 +470,37 @@ object ShellWidgets {
         // 免得「只有某一块区域点得动」；长图容器用 template（ListView 不支持 onClick）。
         val click = clickIntent(ctx, id, entryId)
         views.setOnClickPendingIntent(R.id.widget_root, click)
+        views.setOnClickPendingIntent(R.id.widget_bg_full, click)
+        views.setOnClickPendingIntent(R.id.widget_content, click)
         views.setOnClickPendingIntent(R.id.widget_cmd, click)
         views.setOnClickPendingIntent(R.id.widget_img, click)
         views.setOnClickPendingIntent(R.id.widget_hint, click)
         views.setPendingIntentTemplate(R.id.widget_scroll, click)
+
+        // ---- 外观放最后：这些都是「装饰」动作。Android 12+ 对 RemoteViews 的反射调用
+        //      （setInt("setBackgroundResource") / setViewPadding）会直接拒绝，一旦抛异常，
+        //      排在它后面的 action 全部不执行 —— 表现就是「有背景、但文字空白」。
+        //      现在背景改用官方的 setImageViewResource（@RemotableViewMethod，安全），
+        //      内边距改用 API 31 的 setViewLayoutMargin；即使它们失败，内容也已经设好了。
+        runCatching { views.setImageViewResource(R.id.widget_bg_full, bgRes(settings.widgetCornerDp)) }
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            runCatching {
+                // layout 里基础内边距是 10dp，这里的档位是「总值」，超出 10 的部分用 margin 追加
+                val extra = dpOf(ctx, (settings.widgetPaddingDp - 10).coerceAtLeast(0)).toFloat()
+                views.setViewLayoutMargin(
+                    R.id.widget_content, RemoteViews.MARGIN_LEFT, extra, TypedValue.COMPLEX_UNIT_PX
+                )
+                views.setViewLayoutMargin(
+                    R.id.widget_content, RemoteViews.MARGIN_TOP, extra, TypedValue.COMPLEX_UNIT_PX
+                )
+                views.setViewLayoutMargin(
+                    R.id.widget_content, RemoteViews.MARGIN_RIGHT, extra, TypedValue.COMPLEX_UNIT_PX
+                )
+                views.setViewLayoutMargin(
+                    R.id.widget_content, RemoteViews.MARGIN_BOTTOM, extra, TypedValue.COMPLEX_UNIT_PX
+                )
+            }
+        }
         return views
     }
 
