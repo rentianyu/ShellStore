@@ -17,6 +17,7 @@ import com.xbta.shellstore.core.Entry
 import com.xbta.shellstore.core.EntryType
 import com.xbta.shellstore.core.WebFetch
 import com.xbta.shellstore.core.ComboPlan
+import com.xbta.shellstore.data.MdRender
 import com.xbta.shellstore.data.Store
 import com.xbta.shellstore.data.WidgetResults
 import com.xbta.shellstore.ui.EntryRunner
@@ -318,6 +319,23 @@ object ShellWidgets {
             }
             return
         }
+
+        // Markdown（README 之类）：用 WebView 按 GitHub 风格渲染成图再显示。
+        // 小部件是 RemoteViews 放不了 WebView，只能离屏截图；渲染失败就退回纯文本，绝不留空白。
+        if (fr.ok && fr.kind == WebFetch.Kind.MARKDOWN) {
+            val widthPx = contentWidthPx(ctx, id)
+            val bmp = runCatching { MdRender.renderMarkdown(ctx, fr.text, widthPx) }.getOrNull()
+            if (bmp != null) {
+                val plain = runCatching { WebFetch.markdownToText(fr.text) }.getOrDefault(fr.text)
+                val ok = WidgetResults.putRendered(ctx, id, bmp, plain)
+                bmp.recycle()
+                if (ok) {
+                    update(ctx, id)
+                    return
+                }
+            }
+        }
+
         val text = when {
             fr.ok && fr.text.isNotBlank() -> fr.text
             fr.ok -> "（内容为空）"
@@ -353,8 +371,9 @@ object ShellWidgets {
         // ---- 结果：网址卡片抓到图片时显示图片，否则显示文本（先取出来：字号要按行数自适应）----
         val resText = if (settings.widgetShowResult && (entry != null || combo != null))
             WidgetResults.text(ctx, id) else null
+        // 有图优先显示图（Markdown 渲染图会同时带一份文本，供 App 内查看）
         val hasImage = settings.widgetShowResult && (entry != null || combo != null) &&
-            resText == null && WidgetResults.hasImage(ctx, id)
+            WidgetResults.hasImage(ctx, id)
 
         // ---- 尺寸自适应：格子实际大小由 launcher 通过 options 给出，换尺寸/拉伸后都会变 ----
         val opts = runCatching {
@@ -522,6 +541,16 @@ object ShellWidgets {
             else -> 6
         }
     ]
+
+    /** 小部件内容区宽度（px）：格子宽 - 左右各 10dp 基础内边距 */
+    private fun contentWidthPx(ctx: Context, id: Int): Int {
+        val o = runCatching {
+            AppWidgetManager.getInstance(ctx).getAppWidgetOptions(id)
+        }.getOrNull()
+        val wDp = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) ?: 250
+        val density = ctx.resources.displayMetrics.density
+        return ((wDp - 20).coerceAtLeast(80) * density).toInt().coerceIn(200, 1200)
+    }
 
     private fun dpOf(ctx: Context, dp: Int): Int =
         (dp * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(0)

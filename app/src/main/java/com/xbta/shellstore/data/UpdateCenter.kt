@@ -152,4 +152,29 @@ object UpdateCenter {
     fun resetForManualCheck() {
         checkedOnce = false
     }
+
+    /**
+     * 手动检查（首页下拉刷新时用）：只查版本、不自动下载。
+     * 有新版本就把状态置为 [State.Available]（顶部提示条会出现「下载」按钮），
+     * 没有就回到 Idle。阻塞，调用方放 IO 线程。
+     *
+     * @return 有新版本时返回版本号，否则 null
+     */
+    fun checkOnly(currentVersion: String): String? {
+        val s0 = _state.value
+        // 正在下载/已下载完就别打断，直接告诉调用方当前情况
+        if (s0 is State.Downloading) return s0.tag
+        if (s0 is State.Ready) return s0.tag
+
+        _state.value = State.Checking
+        val r = Updater.checkLatest()
+        val info = r.info
+        if (info == null || !Updater.isNewer(info.version, currentVersion)) {
+            _state.value = State.Idle
+            return null
+        }
+        availableInfo = info
+        _state.value = State.Available(info)
+        return info.version
+    }
 }

@@ -38,6 +38,7 @@ import com.xbta.shellstore.core.SmdPath
 import com.xbta.shellstore.core.SearchText
 import com.xbta.shellstore.core.EntryType
 import com.xbta.shellstore.data.ListStyle
+import com.xbta.shellstore.data.UpdateCenter
 import com.xbta.shellstore.data.Store
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -157,11 +158,18 @@ fun HomeScreen(onOpen: (Page) -> Unit) {
                 refreshScope.launch {
                     refreshing = true
                     val r = withContext(Dispatchers.IO) { Store.refreshAllSources() }
+                    // 顺带查一次软件更新（只查不自动下，有新版本顶部会出提示条）
+                    val newer = withContext(Dispatchers.IO) {
+                        runCatching {
+                            UpdateCenter.checkOnly(com.xbta.shellstore.BuildConfig.APP_VERSION)
+                        }.getOrNull()
+                    }
                     refreshing = false
+                    val base = if (r.second == 0) "已刷新 ${r.first} 个源"
+                    else "已刷新 ${r.first} 个，${r.second} 个失败"
                     Toast.makeText(
                         ctx,
-                        if (r.second == 0) "已刷新 ${r.first} 个源"
-                        else "已刷新 ${r.first} 个，${r.second} 个失败",
+                        if (newer != null) "$base · 发现新版本 $newer" else "$base · 已是最新",
                         Toast.LENGTH_SHORT
                     ).show()
                 }

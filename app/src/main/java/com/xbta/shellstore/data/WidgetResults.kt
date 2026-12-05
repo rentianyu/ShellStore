@@ -144,6 +144,22 @@ object WidgetResults {
         seg
     }.getOrNull()
 
+    /**
+     * 存「渲染好的图」+ 一份文本：
+     * 图给小部件显示（长图还能在格子里上下滑），文本给 App 内「上次结果」查看和复制。
+     * 注意与 [put] / [putImage] 的互斥规则不同——这两个 key 会同时存在。
+     */
+    fun putRendered(ctx: Context, widgetId: Int, bmp: Bitmap, text: String): Boolean = runCatching {
+        FileOutputStream(imageFile(ctx, widgetId)).use { out ->
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        prefs(ctx).edit()
+            .putString("wres_$widgetId", if (text.length > MAX_LEN) text.take(MAX_LEN) else text)
+            .putLong("wres_${widgetId}_at", System.currentTimeMillis())
+            .apply()
+        true
+    }.getOrDefault(false)
+
     fun clearImage(ctx: Context, widgetId: Int) {
         deleteImage(ctx, widgetId)
     }
