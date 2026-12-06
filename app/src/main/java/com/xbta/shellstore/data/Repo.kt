@@ -48,6 +48,45 @@ object ListStyle {
     }
 }
 
+/**
+ * 单个小部件的外观 / 行为覆盖。
+ *
+ * 每个桌面小部件都是独立实例（widgetId 不同），圆角、内边距、字号、是否写回结果、
+ * 是否抓取网址都应该能分开调，而不是一个全局开关统管所有格子。
+ *
+ * 字段用「哨兵值」表示继承全局默认，这样以后调全局默认时，没单独设过的格子会跟着变：
+ *   cornerDp / paddingDp = -1 继承；fontPct = 0 继承（80~140）；showResult / fetchUrl = -1 继承、0 关、1 开。
+ */
+data class WidgetLook(
+    val cornerDp: Int = -1,
+    val paddingDp: Int = -1,
+    val fontPct: Int = 0,
+    val showResult: Int = -1,
+    val fetchUrl: Int = -1
+) {
+    /** 是否是全默认（用来决定要不要留在 settings 里） */
+    val isDefault: Boolean
+        get() = cornerDp < 0 && paddingDp < 0 && fontPct <= 0 && showResult < 0 && fetchUrl < 0
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("cornerDp", cornerDp)
+        put("paddingDp", paddingDp)
+        put("fontPct", fontPct)
+        put("showResult", showResult)
+        put("fetchUrl", fetchUrl)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject) = WidgetLook(
+            cornerDp = o.optInt("cornerDp", -1),
+            paddingDp = o.optInt("paddingDp", -1),
+            fontPct = o.optInt("fontPct", 0),
+            showResult = o.optInt("showResult", -1),
+            fetchUrl = o.optInt("fetchUrl", -1)
+        )
+    }
+}
+
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.LIGHT,
     /** 字号档位 0..9，对应 FONT_SCALES */
@@ -124,7 +163,20 @@ data class AppSettings(
     /** 小部件外观：圆角（0/4/8/12/16/20/24dp）、内边距（dp）、字号缩放（0.8~1.4） */
     val widgetCornerDp: Int = 20,
     val widgetPaddingDp: Int = 10,
-    val widgetFontScale: Float = 1f
+    val widgetFontScale: Float = 1f,
+
+    /**
+     * 单个小部件的覆盖配置：widgetId（字符串）→ 外观/行为。
+     * 没有条目 = 全部跟随上面的默认值。小部件删掉时会一起清掉。
+     */
+    val widgetLooks: Map<String, WidgetLook> = emptyMap(),
+
+    /**
+     * 用户手动「忽略」的小部件实例 id。
+     * 有些 ROM 删小部件时不给 onDeleted，系统里会留着点不掉的幽灵实例；
+     * App 无权删除系统实例，只能记住 id、不在列表里显示。
+     */
+    val widgetIgnored: Set<String> = emptySet()
 ) {
     /** 实际生效的字号倍率（只放大 sp） */
     val fontScale: Float get() = FONT_SCALES[fontLevel.coerceIn(0, FONT_SCALES.lastIndex)]
@@ -200,6 +252,10 @@ data class AppSettings(
         put("widgetCornerDp", widgetCornerDp)
         put("widgetPaddingDp", widgetPaddingDp)
         put("widgetFontScale", widgetFontScale.toDouble())
+        put("widgetLooks", JSONObject().apply {
+            widgetLooks.forEach { (k, v) -> put(k, v.toJson()) }
+        })
+        put("widgetIgnored", JSONArray().apply { widgetIgnored.forEach { put(it) } })
     }
 
     companion object {
@@ -287,6 +343,14 @@ data class AppSettings(
                 widgetCornerDp = o.optInt("widgetCornerDp", 20),
                 widgetPaddingDp = o.optInt("widgetPaddingDp", 10),
                 widgetFontScale = o.optDouble("widgetFontScale", 1.0).toFloat(),
+                widgetLooks = o.optJSONObject("widgetLooks")?.let { jo ->
+                    jo.keys().asSequence().mapNotNull { k ->
+                        jo.optJSONObject(k)?.let { k to WidgetLook.fromJson(it) }
+                    }.toMap()
+                }.orEmpty(),
+                widgetIgnored = o.optJSONArray("widgetIgnored")?.let { a ->
+                    (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet()
+                }.orEmpty(),
                 perEntryRun = o.optJSONObject("perEntryRun")?.let { jo ->
                     jo.keys().asSequence().associate { k ->
                         val a = jo.optJSONArray(k)

@@ -298,7 +298,8 @@ object ShellWidgets {
                 } else {
                     // 纯网址卡片：点击不是打开浏览器，而是抓回来按类型渲染
                     val s = Store.settings.value
-                    val url = if (s.widgetShowResult && s.widgetFetchUrl) webUrlOf(Store.entryById(entryId)) else null
+                    val url = if (Store.widgetShowResultOf(id) && Store.widgetFetchUrlOf(id))
+                        webUrlOf(Store.entryById(entryId)) else null
                     if (url != null) {
                         runUrl(app, id, url)
                     } else {
@@ -391,13 +392,15 @@ object ShellWidgets {
 
         // 字号缩放（setTextViewTextSize 是官方 API，随时可用）；圆角背景与内边距放到最后设置，
         // 见 build() 末尾的说明 —— 装饰性动作绝不能挡住内容。
-        val fontScale = settings.widgetFontScale.coerceIn(0.7f, 1.6f)
+        val fontScale = Store.widgetFontScaleOf(id).coerceIn(0.7f, 1.6f)
 
         // ---- 结果：网址卡片抓到图片时显示图片，否则显示文本（先取出来：字号要按行数自适应）----
-        val resText = if (settings.widgetShowResult && (entry != null || combo != null))
+        // 每个实例可以单独关掉「结果写回」，所以这里问 Store 要这一格的有效值
+        val showResult = Store.widgetShowResultOf(id)
+        val resText = if (showResult && (entry != null || combo != null))
             WidgetResults.text(ctx, id) else null
         // 有图优先显示图（Markdown 渲染图会同时带一份文本，供 App 内查看）
-        val hasImage = settings.widgetShowResult && (entry != null || combo != null) &&
+        val hasImage = showResult && (entry != null || combo != null) &&
             WidgetResults.hasImage(ctx, id)
 
         // ---- 尺寸自适应：格子实际大小由 launcher 通过 options 给出，换尺寸/拉伸后都会变 ----
@@ -526,23 +529,13 @@ object ShellWidgets {
         //      排在它后面的 action 全部不执行 —— 表现就是「有背景、但文字空白」。
         //      现在背景改用官方的 setImageViewResource（@RemotableViewMethod，安全），
         //      内边距改用 API 31 的 setViewLayoutMargin；即使它们失败，内容也已经设好了。
-        runCatching { views.setImageViewResource(R.id.widget_bg_full, bgRes(settings.widgetCornerDp)) }
+        runCatching { views.setImageViewResource(R.id.widget_bg_full, bgRes(Store.widgetCornerOf(id))) }
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             runCatching {
-                // layout 里基础内边距是 10dp，这里的档位是「总值」，超出 10 的部分用 margin 追加
-                val extra = dpOf(ctx, (settings.widgetPaddingDp - 10).coerceAtLeast(0)).toFloat()
-                views.setViewLayoutMargin(
-                    R.id.widget_content, RemoteViews.MARGIN_LEFT, extra, TypedValue.COMPLEX_UNIT_PX
-                )
-                views.setViewLayoutMargin(
-                    R.id.widget_content, RemoteViews.MARGIN_TOP, extra, TypedValue.COMPLEX_UNIT_PX
-                )
-                views.setViewLayoutMargin(
-                    R.id.widget_content, RemoteViews.MARGIN_RIGHT, extra, TypedValue.COMPLEX_UNIT_PX
-                )
-                views.setViewLayoutMargin(
-                    R.id.widget_content, RemoteViews.MARGIN_BOTTOM, extra, TypedValue.COMPLEX_UNIT_PX
-                )
+                // API 31+ 有官方的 setViewPadding（@RemotableViewMethod，可以精确设成 0/4/8/10/14/20）。
+                // 旧设备没有这个 API：layout 里兜底 10dp，设置只对 Android 12 及以上生效。
+                val px = dpOf(ctx, Store.widgetPaddingOf(id))
+                views.setViewPadding(R.id.widget_content, px, px, px, px)
             }
         }
         return views

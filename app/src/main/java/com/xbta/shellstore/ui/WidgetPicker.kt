@@ -1,5 +1,6 @@
 package com.xbta.shellstore.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -8,8 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignmentimport androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +33,13 @@ fun WidgetPickerScreen(
     val combos by Store.combos.collectAsState()
     val favs by Store.favs.collectAsState()
     var query by remember { mutableStateOf("") }
+
+    // 系统返回：先清搜索词，再退回上一级。
+    // 这个页面是小部件管理页内嵌的全屏状态（不在导航栈里），必须自己接返回，
+    // 否则事件会冒泡到 App 的返回处理，把「桌面小部件」整页弹掉、直接回首页/我的。
+    BackHandler {
+        if (query.isNotEmpty()) query = "" else onBack()
+    }
 
     // 能绑到小部件的全部条目：源条目 + 本地自建/改过的收藏快照
     // （原先只列 Store.entries，本地自建条目搜不到就看不出能绑，绑上也常被误判失效）

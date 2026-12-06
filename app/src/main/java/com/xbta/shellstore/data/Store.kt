@@ -439,6 +439,84 @@ object Store {
         ctx?.let { WidgetResults.clear(it, widgetId) }
     }
 
+    // ---------------- 小部件：单实例设置 ----------------
+    // 每个桌面小部件是独立实例，外观与行为各自可调；没单独设过的字段跟随全局默认。
+
+    fun widgetLook(widgetId: Int): WidgetLook =
+        _settings.value.widgetLooks[widgetId.toString()] ?: WidgetLook()
+
+    fun setWidgetLook(widgetId: Int, look: WidgetLook) {
+        val m = _settings.value.widgetLooks.toMutableMap()
+        if (look.isDefault) m.remove(widgetId.toString()) else m[widgetId.toString()] = look
+        updateSettings(_settings.value.copy(widgetLooks = m))
+    }
+
+    /** 恢复成「跟随默认」 */
+    fun resetWidgetLook(widgetId: Int) = setWidgetLook(widgetId, WidgetLook())
+
+    fun widgetCornerOf(widgetId: Int): Int =
+        widgetLook(widgetId).cornerDp.takeIf { it >= 0 } ?: _settings.value.widgetCornerDp
+
+    fun widgetPaddingOf(widgetId: Int): Int =
+        widgetLook(widgetId).paddingDp.takeIf { it >= 0 } ?: _settings.value.widgetPaddingDp
+
+    fun widgetFontScaleOf(widgetId: Int): Float =
+        widgetLook(widgetId).fontPct.takeIf { it > 0 }?.let { it / 100f }
+            ?: _settings.value.widgetFontScale
+
+    fun widgetShowResultOf(widgetId: Int): Boolean {
+        val v = widgetLook(widgetId).showResult
+        return if (v >= 0) v == 1 else _settings.value.widgetShowResult
+    }
+
+    fun widgetFetchUrlOf(widgetId: Int): Boolean {
+        val v = widgetLook(widgetId).fetchUrl
+        return if (v >= 0) v == 1 else _settings.value.widgetFetchUrl
+    }
+
+    /**
+     * 忽略一个「系统里还登记着、桌面上其实已经没有了」的实例。
+     *
+     * App 无权删除别人家的桌面小部件（只有 launcher 能），所以只能记住 id、不在管理页显示；
+     * 顺手把它的绑定、单独配置与上次结果清掉，避免占地方。
+     */
+    fun ignoreWidget(widgetId: Int) {
+        val s = _settings.value
+        val k = widgetId.toString()
+        updateSettings(
+            s.copy(
+                widgetIgnored = s.widgetIgnored + k,
+                widgetEntries = s.widgetEntries - k,
+                widgetLooks = s.widgetLooks - k
+            )
+        )
+        ctx?.let { WidgetResults.clear(it, widgetId) }
+    }
+
+    fun unignoreWidget(widgetId: Int) {
+        val s = _settings.value
+        updateSettings(s.copy(widgetIgnored = s.widgetIgnored - widgetId.toString()))
+    }
+
+    /**
+     * 与系统实例对齐（反向清理）：绑定表 / 单独配置 / 忽略表里，
+     * 凡是 id 已经不在系统返回的实例清单里的，全部删掉。
+     *
+     * 另一种脏数据（系统里有、桌面看不到）App 删不掉，只能靠 ignoreWidget。
+     */
+    fun pruneWidgetState(liveIds: Set<String>) {
+        val s = _settings.value
+        val entries = s.widgetEntries.filterKeys { it in liveIds }
+        val looks = s.widgetLooks.filterKeys { it in liveIds }
+        val ignored = s.widgetIgnored.filter { it in liveIds }.toSet()
+        if (entries.size != s.widgetEntries.size ||
+            looks.size != s.widgetLooks.size ||
+            ignored.size != s.widgetIgnored.size
+        ) {
+            updateSettings(s.copy(widgetEntries = entries, widgetLooks = looks, widgetIgnored = ignored))
+        }
+    }
+
     /** 全局变量（跨条目共享） */
     fun globalVars(): Map<String, String> = _settings.value.globalVars
 
