@@ -56,9 +56,16 @@ open class ShellWidgetBase : AppWidgetProvider() {
         var changed = false
         ids.forEach { id ->
             if (cur.remove(id.toString()) != null) changed = true
+            ShellWidgets.forgetTap(id)
             WidgetResults.clear(ctx, id)
         }
         if (changed) Store.updateSettings(Store.settings.value.copy(widgetEntries = cur))
+    }
+
+    /** 最后一个实例被移除 / 宿主撤销：把双击时间戳一并清掉 */
+    override fun onDisabled(ctx: Context) {
+        super.onDisabled(ctx)
+        ShellWidgets.forgetAllTaps()
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -133,11 +140,29 @@ object ShellWidgets {
      *
      * 单击没有任何功能，所以窗口放宽没有误触代价 —— 两次无意点击也会当成「想刷新」，
      * 正是用户要的效果。1 秒覆盖绝大多数手动双击节奏。
+     *
+     * 2.39.1：1 秒 → 1.5 秒。原因：这里的判定是「只记最近一次点击」，手速慢于 1 秒
+     * （尤其是拿不太稳、或 launcher 自己还有几百毫秒的点击延迟）时，第二击永远落在窗口外，
+     * 时间戳被不断刷新，表现出来就是「怎么点都没反应」。反正单击无功能，放宽到 1.5 秒
+     * 只是让慢手速也能触发，不会误触。
      */
-    private const val DOUBLE_TAP_MS = 1000L
+    private const val DOUBLE_TAP_MS = 1500L
 
     /** widgetId → 上一次点击的时刻（elapsedRealtime）。单击不留任何痕迹，只记最近一次 */
     private val lastTap = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+
+    /**
+     * 小部件被删掉时清掉它的时间戳。否则新加的格子可能复用同一个 id，
+     * 第一次点击就会和旧时间戳凑成「双击」，凭空执行一次命令。
+     */
+    fun forgetTap(id: Int) {
+        lastTap.remove(id)
+    }
+
+    /** host 撤销全部小部件时调用，整表清空 */
+    fun forgetAllTaps() {
+        lastTap.clear()
+    }
 
     private fun isDoubleTap(id: Int): Boolean {
         val now = android.os.SystemClock.elapsedRealtime()

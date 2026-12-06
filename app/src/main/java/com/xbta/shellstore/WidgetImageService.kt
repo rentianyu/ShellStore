@@ -57,7 +57,10 @@ class WidgetImageFactory(
     override fun getViewAt(position: Int): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.widget_image_row)
         segs.getOrNull(position)?.let { rv.setImageViewBitmap(R.id.widget_row_img, it) }
-        // 点击图片仍然触发「执行」：配合 ShellWidgets 里的 setPendingIntentTemplate
+        // 点击图片仍然触发「执行」：配合 ShellWidgets 里的 setPendingIntentTemplate。
+        // 2.39.1：行根容器也挂一份 —— 有些 launcher 会给行加内边距，只挂图片时
+        // 边缘那一圈点不动，表现就是「有的地方灵、有的地方不灵」。
+        rv.setOnClickFillInIntent(R.id.widget_row_root, Intent())
         rv.setOnClickFillInIntent(R.id.widget_row_img, Intent())
         return rv
     }
