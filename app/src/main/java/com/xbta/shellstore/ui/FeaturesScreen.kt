@@ -192,7 +192,7 @@ private val SECTIONS: List<DocSection> = listOf(
             "备份内容为收藏（含本地条目、文件夹、标签）与设置项，不含 WebDAV 密码与 S3 SecretKey —— 这两项单独加密保存在系统密钥库中，不进入备份文件。"
         ),
         listOf(
-            DocItem("WebDAV", "填写服务地址、用户名、密码与远端路径即可。密码使用 Android Keystore 加密保存。"),
+            DocItem("WebDAV", "填写服务地址、用户名、密码与远端路径即可，远程目录不存在会逐级创建。兼容坚果云、Nextcloud 等需要 MKCOL 方法建目录的服务；坚果云的密码要填网页端生成的「应用密码」。密码使用 Android Keystore 加密保存。"),
             DocItem("S3 兼容存储", "填写 Endpoint、Region、Bucket、AccessKey、SecretKey 与对象键。请求签名由 App 自行实现，不依赖第三方 SDK；支持虚拟主机与路径风格两种寻址方式。"),
             DocItem("自动备份", "数据变更后重新计时 30 秒，安静下来才上传一次，避免连续修改触发多次上传。只走当前选中的那一个后端。"),
             DocItem("导出与导入", "整份数据可导出为 JSON 文本（可复制到剪贴板或存为文件）；导入时可选覆盖或合并。"),

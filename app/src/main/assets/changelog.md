@@ -4,6 +4,18 @@
 
 ---
 
+## [2.40.1] - 2026-12-24 【正式版】
+
+版本号 121。
+
+### 修复：WebDAV 云备份不支持坚果云
+
+- 对坚果云这类必须用 `MKCOL` 建目录的服务，「测试连接 / 上传」会报「建目录失败：Expected one of [OPTIONS, GET, HEAD, POST, PUT, DELETE, TRACE, PATCH] but was MKCOL」
+- 原因：Android 自带的 HttpURLConnection 只放行那 8 个方法，把 MKCOL 设进去会直接抛异常，远程目录永远建不出来
+- 现在建目录改由 App 自己拼 HTTP/1.1 请求发出（支持 http / https、Basic 认证、跟随重定向），上传、下载、删除仍走系统实现
+- 坚果云填法：服务器地址 `https://dav.jianguoyun.com/dav`，用户名填邮箱，密码填网页端「账户信息 › 安全选项」生成的「应用密码」（不是登录密码）；配置页与功能说明页已补提示
+- 新增 `tools/webdav-test/` 桌面单测：地址拼接、手写请求头与状态行解析，另可选用在线用例对真实 WebDAV 服务验证 MKCOL
+
 ## [2.40.0] - 2026-12-06 【正式版】
 
 版本号 120。

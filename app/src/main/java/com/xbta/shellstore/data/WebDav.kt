@@ -3,6 +3,7 @@ package com.xbta.shellstore.data
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.xbta.shellstore.core.WebDavHttp
 import com.xbta.shellstore.core.WebDavPath
 import java.io.File
 import java.net.HttpURLConnection
@@ -68,20 +69,23 @@ object WebDav {
         return c
     }
 
-    /** MKCOL：201 新建成功、405 已存在，都算可用 */
+    /**
+     * MKCOL：201 新建成功、405 已存在，都算可用。
+     *
+     * 这里不走 HttpURLConnection —— Android 的实现（OkHttp）只放行
+     * OPTIONS/GET/HEAD/POST/PUT/DELETE/TRACE/PATCH，setRequestMethod("MKCOL") 直接抛
+     * IllegalArgumentException，坚果云这类必须 MKCOL 建目录的服务就永远建不出目录。
+     * 改用 core/WebDavHttp 手写请求。
+     */
     private fun ensureDirs(cfg: Config): Result {
         for (dir in dirUrls(cfg.baseUrl, cfg.path)) {
-            var c: HttpURLConnection? = null
             try {
-                c = open(dir, "MKCOL", cfg)
-                val code = c.responseCode
-                if (code !in 200..299 && code != 405) {
-                    return Result.fail(code, "建目录失败：" + explain(code))
+                val r = WebDavHttp.request("MKCOL", dir, cfg.user, cfg.pass)
+                if (r.code !in 200..299 && r.code != 405) {
+                    return Result.fail(r.code, "建目录失败：" + explain(r.code))
                 }
             } catch (e: Exception) {
                 return Result.fail(0, "建目录失败：" + (e.message ?: e.javaClass.simpleName))
-            } finally {
-                c?.disconnect()
             }
         }
         return Result.ok()

@@ -180,7 +180,10 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                         hint = "shellstore/shellstore-backup.json"
                     )
                 }
-                Hint("密码用系统密钥库加密后只存在本机；备份文件、云端快照、导出的 JSON 都不含密码。")
+                Hint(
+                    "坚果云：地址填 https://dav.jianguoyun.com/dav ，用户名填邮箱，密码填网页端「账户信息 › 安全选项」里生成的「应用密码」，不是登录密码。\n" +
+                        "密码用系统密钥库加密后只存在本机；备份文件、云端快照、导出的 JSON 都不含密码。"
+                )
             } else {
                 GroupTitle("S3 连接")
                 GroupCard {
